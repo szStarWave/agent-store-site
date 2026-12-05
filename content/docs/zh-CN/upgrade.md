@@ -1,5 +1,9 @@
 # 升级与迁移指引
 
+> **2026-12-05 起**：SDK 不再分发原生二进制，npm 包改为 `protocol` / `client` / `runtime-node` / `sdk`。
+> 本文中涉及 `runtime-<platform>` 包、`AGENT_STORE_BIN`、单文件 CLI 的段落属于**历史版本记录**，不再适用于新版本；
+> 新项目请从 [快速开始](/zh-CN/docs/quick-start) 读起。
+
 本文档面向集成 Flowy Agent Store 的开发者，阐述 `@flowy-agent-store/{protocol,client,sdk}` 及其平台依赖包的版本演进策略、兼容性约束及各版本迁移步骤。
 
 ## 1. 兼容性承诺（当前口径）
@@ -361,6 +365,6 @@ diff <(grep -o '^export [a-z]* [A-Za-z]*' b6/package/dist/index.d.mts) \
 
 - [TypeScript SDK 接口参考](/zh-CN/docs/typescript-sdk)：接口参数与错误模型说明。
 - [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk)：各场景开箱即用代码实现。
-- [快速开始](/zh-CN/docs/quick-start)：单文件二进制运行指南。
+- [快速开始](/zh-CN/docs/quick-start)：npm 安装与同进程宿主用法。
 - [兼容性矩阵](/zh-CN/docs/compatibility)：平台及数据格式支持边界。
 - [变更日志](/zh-CN/docs/changelog)：已发布版本的详细改动记录。

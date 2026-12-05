@@ -24,10 +24,7 @@
     "test": "vitest run",
     "pack:market": "node scripts/pack-market-zips.mjs",
     "publish:market": "node scripts/publish-market-zips.mjs",
-    "check:release": "pnpm run check:docs-sync && pnpm run test:docs-sync && pnpm run check:market && pnpm run test:market && pnpm run test:market-zips && pnpm run typecheck",
-    "release:pack": "node scripts/release.mjs pack",
-    "release:publish": "node scripts/release.mjs publish",
-    "release:status": "node scripts/release.mjs status"
+    "check:release": "pnpm run check:docs-sync && pnpm run test:docs-sync && pnpm run check:market && pnpm run test:market && pnpm run test:market-zips && pnpm run typecheck"
   },
   "dependencies": {
     "@docusaurus/core": "^3.10.2",

@@ -4,7 +4,7 @@ This document details supported host environments, ingestion specifications for 
 
 ## Platforms
 
-Precompiled binaries are currently distributed for **Windows x64**; other platforms are planned for future phases. Binaries are available on [GitHub Releases](https://github.com/szStarWave/agent-store-site/releases) (preview releases are tagged as pre-release).
+**No precompiled binaries are distributed as of 2026-12-05.** The SDK is plain JavaScript published to npm: any system with **Node.js ≥ 22** (or Bun 1.1+) can run it, with no per-platform build and no native addon.
 
 | OS | Architecture | Status |
 | --- | --- | --- |

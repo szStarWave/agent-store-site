@@ -43,7 +43,7 @@ The protocol package serves as the definitive source of truth for wire interacti
 
 | Export symbol | Contract definition and usage |
 | --- | --- |
-| `APP_SERVER_PROTOCOL_VERSION` | Protocol fingerprint constant (currently `"fp-21"`). Enforces strict equality during handshakes |
+| `APP_SERVER_PROTOCOL_VERSION` | Protocol fingerprint constant (currently `"fp-22"`). Enforces strict equality during handshakes |
 | `InitializeRequest` / `InitializeResult` | Protocol handshake payloads exchanging protocol versions, client identities, and host capabilities |
 | `ClientInfo` / `ClientCapabilities` | Client identity declarations (name, version) and feature subscriptions (`events`, `approvals`, `team_runtime`) |
 | `StoreList` / `StoreItem` / `StoreInstallResult` | Unified catalog structures and installation receipt models |
@@ -820,6 +820,28 @@ Consumption contract and boundary guarantees:
 3. **Reachability scope boundary for `connectors[].icon`**: This field is present only when the connector itself declares an independent icon (under current market schemas, single-connector entries). Connectors declared within a team package via `mcpServers` lack an independent icon physical source, and their `icon` field is **permanently absent**. The host does not broadcast team-level package icons to internal connectors to prevent ambiguous visual asset ownership; consumers must handle absence as expected behavior and fall back to default placeholders.
 4. **Distinction between field absence and null values (Field Absence vs null)**: An absent key indicates "no icon configured for this entry", maintaining clear distinction from format-level feature omission; export packages with `pack_format < 4` never contain these keys. Historical installed snapshots are not retroactively populated; callers must execute `store.updateEntry` or reinstall the entry to generate updated snapshots containing icon references.
 
+### 3.4 Reading installed resources in place (`store.resources`)
+
+`exportAgent` / `exportTeam` exist to **move assets elsewhere** (they re-fetch bytes and write them into a target directory). A caller that runs its own agent and consumes assets on the same machine can read them in place instead, with no second copy:
+
+```ts
+const manifest = await harness.store.resources(snapshotId);
+// manifest.root — the one absolute path: the immutable snapshot directory
+// manifest.skills[] / personas[] / assets[] / connectors[] — every other path is POSIX-relative to root
+```
+
+- Check `handshake.capabilities.resources` first; `install()` / `update()` replies also carry `resources` (best effort — an unreadable manifest never fails the install).
+- The manifest describes the **installed** view only: after uninstall the call answers `not_found`; `content_digest` tells you whether a cached manifest is stale; `assets_truncated` is `true` when the asset inventory hit its ceiling.
+- Paths are **locators**, not a new file read face: `skill/files` / `import/asset` remain the path-checked readers, and `root` is not writable.
+- Call connectors through `connectors[].id` (the id `connector/call` takes); `mcp_server_id` is only the host's MCP row id and is never used for calls.
+
+When you want a **usable local directory** without duplicating bytes, use the SDK's `materializeInstalled`: it mirrors the manifest's skills / personas / assets into a target directory with hard links (copying per file when linking fails) and reports `linked` / `copied`. Pass `{ link: false }` to force copies. Hard links do not hurt later portability — `cp -r`, zip and container builds all materialize the bytes; only an in-place edit writes back into the snapshot.
+
+```ts
+const result = await materializeInstalled(harness, snapshotId, "./expert");
+// result.dir / result.linked / result.copied / result.assets_truncated
+```
+
 ---
 ## 4. @flowy-agent-store/sdk — Node host orchestration
 
@@ -1180,7 +1202,7 @@ export function httpRouteTable(): Record<string, HttpRouteInfo>;
 
 HTTP modes, transport selection criteria, and direct HTTP invocation patterns are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §6.1.
 
-- Public HTTP endpoints map **56 / 83** protocol methods;
+- Public HTTP endpoints map **57 / 84** protocol methods;
 - Stateful real-time streaming methods (such as `follow`) and privileged local administrative operations are excluded from HTTP bindings.
 
 ### 5.2 Approval decision CAS optimistic concurrency control

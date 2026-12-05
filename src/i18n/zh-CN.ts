@@ -108,16 +108,13 @@ const zhCN = {
       devsTag: "多端开发者与自动化集成",
     },
     install: {
-      title: "快速安装与启动",
-      subtitle: "无需预配置复杂运行环境，执行初始化脚本即可自动完成依赖校验与环境编排。",
-      tabAuto: "脚本安装",
-      tabManual: "下载归档包",
-      cmdHint:
-        "在 PowerShell 中执行以下命令，即可安装运行时包并将 flowy-agent-store 写入用户 PATH（依赖已安装的 Node.js / npm，无需管理员权限）：",
-      cmdNote: "安装完成后，在新的终端会话中执行 flowy-agent-store，系统将自动在浏览器中打开工作台。",
-      viewScript: "查阅安装脚本源码",
-      manualHint: "选择适配的目标平台下载归档包，解压后即可直接执行；亦可前往 GitHub Releases 查阅全量构建构件。",
-      releases: "在 GitHub Releases 查阅历史版本与校验和哈希",
+      title: "安装与快速开始",
+      subtitle:
+        "一个 npm 包即可开始：商店宿主运行在你的进程内——没有子进程、不占端口、不携带原生二进制。",
+      npmHint: "安装 SDK（依赖自动解析，无需构建工具链，也不需要下载任何可执行文件）：",
+      npmNote:
+        "launchHarness() 启动内置宿主并返回已握手的客户端；close() 关闭宿主并清理临时数据目录。",
+      docs: "查看 TypeScript SDK 文档",
       copy: "复制命令",
     },
     why: {

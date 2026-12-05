@@ -43,7 +43,7 @@ npm install @flowy-agent-store/protocol
 
 | 导出符号 | 类型定义与用途 |
 | --- | --- |
-| `APP_SERVER_PROTOCOL_VERSION` | 协议指纹常量（当前值为 `"fp-21"`）。建连握手时执行全等校验，跨版本不兼容 |
+| `APP_SERVER_PROTOCOL_VERSION` | 协议指纹常量（当前值为 `"fp-22"`）。建连握手时执行全等校验，跨版本不兼容 |
 | `InitializeRequest` / `InitializeResult` | 协议初始化握手载荷（交换协议版本、客户端标识及服务端能力集） |
 | `ClientInfo` / `ClientCapabilities` | 客户端身份声明（名称、版本）与能力声明（`events`、`approvals`、`team_runtime`） |
 | `StoreList` / `StoreItem` / `StoreInstallResult` | 统一资源商店目录结构与安装回执模型 |
@@ -822,6 +822,28 @@ export interface ExpertConnectorRef {
 3. **`connectors[].icon` 作用域可达性边界 (Reachability Boundary)**：该字段仅在连接器本身具备独立图标声明时存在（在当前市场规范下特指独立连接器条目）。对于在专家团配置（Team Package）中由 `mcpServers` 声明的连接器，因其缺乏独立的图标物理源，`icon` 字段**恒定缺省**。宿主不会将团队包级图标广播至内部连接器，以避免同一视觉资产产生二义性语义所有权；调用方必须将字段缺省视为合法常规状态并回落至默认占位图标。
 4. **字段缺省与空值语义区分 (Field Absence vs null)**：键缺省表示“当前条目未配置图标”，用于与协议版本特性缺省明确区分；`pack_format < 4` 格式的历史导出包中恒不包含上述键。历史安装生成的持久化快照不会自动执行数据回填，必须调用 `store.updateEntry` 刷新或重新安装条目以生成包含图标引用的最新快照。
 
+### 3.4 安装后直接读取资源（`store.resources`）
+
+`exportAgent` / `exportTeam` 的用途是**把资产搬走**（重新拉取字节并写入目标目录）。如果调用方自带 agent、只在本机消费，用资源清单原地读取即可，不产生第二份副本：
+
+```ts
+const manifest = await harness.store.resources(snapshotId);
+// manifest.root —— 唯一的绝对路径：不可变快照目录
+// manifest.skills[] / personas[] / assets[] / connectors[] —— 其余均为相对 root 的 POSIX 路径
+```
+
+- 先看 `handshake.capabilities.resources` 判断宿主是否提供该面；`install()` / `update()` 的返回值也会带 `resources`（best-effort，清单读取失败不影响安装结果）。
+- 清单只描述**已安装**视图：卸载后调用返回 `not_found`；`content_digest` 用于判断缓存是否过期；资产清单触顶时 `assets_truncated` 为 `true`。
+- 路径只是**定位**，不是新的文件读面：`skill/files` / `import/asset` 仍是带路径安全校验的读取面；`root` 目录不可写。
+- 连接器调用使用清单里的 `connectors[].id`（`connector/call` 取连接器 id）；`mcp_server_id` 只是宿主 MCP 行 id，不用于调用。
+
+需要一份**可用的本地目录**、又不想复制字节时，用 SDK 的 `materializeInstalled`：它按清单把技能/persona/资产硬链接到目标目录（失败逐文件复制），返回 `linked` / `copied`；传 `{ link: false }` 强制复制。硬链接不影响 `cp -r` / zip 等后续搬运，只有原地改写才会写回快照。
+
+```ts
+const result = await materializeInstalled(harness, snapshotId, "./expert");
+// result.dir / result.linked / result.copied / result.assets_truncated
+```
+
 ---
 ## 4. `@flowy-agent-store/sdk` — Node 宿主
 
@@ -1178,7 +1200,7 @@ export function httpRouteTable(): Record<string, HttpRouteInfo>;
 
 HTTP 模式与 WebSocket 选型及直连示例请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §6.1。
 
-- 公共 HTTP 接口覆盖 **56 / 83** 个协议方法；
+- 公共 HTTP 接口覆盖 **57 / 84** 个协议方法；
 - 需保持持续双向通信的实时流式推送方法（如 `follow`）以及宿主本地特权接口不在 HTTP 中开放。
 
 ### 5.2 审批决策 CAS 乐观并发控制

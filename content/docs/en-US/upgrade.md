@@ -1,5 +1,9 @@
 # Upgrade and migration guide
 
+> **As of 2026-12-05** the SDK ships no native binary; the npm packages are `protocol` / `client` / `runtime-node` / `sdk`.
+> Passages about `runtime-<platform>` packages, `AGENT_STORE_BIN` and the single-file CLI are **historical version notes**;
+> new projects should start from [Quick start](/en-US/docs/quick-start).
+
 This document provides migration procedures, versioning policies, and compatibility guarantees for `@flowy-agent-store/{protocol,client,sdk}` and associated platform runtime dependencies.
 
 ## 1. Compatibility promise (current stance)

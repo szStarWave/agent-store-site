@@ -109,19 +109,13 @@ const enUS = {
       devsTag: "Developer Tools & Automation Integration",
     },
     install: {
-      title: "Quick installation & startup",
+      title: "Install & get started",
       subtitle:
-        "No complex environment setup required. Run the initialization script to automatically resolve dependencies and configure the environment.",
-      tabAuto: "Script install",
-      tabManual: "Download archive",
-      cmdHint:
-        "Execute the following command in PowerShell to install the runtime package and add flowy-agent-store to your user PATH (requires Node.js / npm; administrator privileges are not required):",
-      cmdNote:
-        "After installation, run flowy-agent-store in a new terminal session. The workbench will launch automatically in your browser.",
-      viewScript: "Inspect installation script source",
-      manualHint:
-        "Download the distribution archive for your target platform and extract to run immediately, or visit the releases page to view all available builds.",
-      releases: "Inspect historical releases and checksums on GitHub Releases",
+        "One npm package is all it takes: the store host runs inside your process — no child process, no port, no native binary.",
+      npmHint: "Install the SDK (dependencies resolve automatically; no build toolchain, nothing to download):",
+      npmNote:
+        "launchHarness() starts the in-process host and returns a connected client; close() shuts the host down and removes the temp data directory.",
+      docs: "Read the TypeScript SDK docs",
       copy: "Copy command",
     },
     why: {
