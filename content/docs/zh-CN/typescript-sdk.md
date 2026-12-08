@@ -43,7 +43,7 @@ npm install @flowy-agent-store/protocol
 
 | 导出符号 | 类型定义与用途 |
 | --- | --- |
-| `APP_SERVER_PROTOCOL_VERSION` | 协议指纹常量（当前值为 `"fp-22"`）。建连握手时执行全等校验，跨版本不兼容 |
+| `APP_SERVER_PROTOCOL_VERSION` | 协议指纹常量（当前值为 `"fp-23"`）。建连握手时执行全等校验，跨版本不兼容 |
 | `InitializeRequest` / `InitializeResult` | 协议初始化握手载荷（交换协议版本、客户端标识及服务端能力集） |
 | `ClientInfo` / `ClientCapabilities` | 客户端身份声明（名称、版本）与能力声明（`events`、`approvals`、`team_runtime`） |
 | `StoreList` / `StoreItem` / `StoreInstallResult` | 统一资源商店目录结构与安装回执模型 |
@@ -51,7 +51,7 @@ npm install @flowy-agent-store/protocol
 | `AgentSummary` / `AgentDetail` | Agent 专家目录概要与详细配置视图（均带 `tags` / `category_id`） |
 | `TeamSummary` / `TeamDetail` | 专家团队目录概要与多 Agent 拓扑配置（带包级 `tags` / `category_id`） |
 | `SkillSummary` / `SkillDetail` | 原子技能元数据与权限标记（带市场索引行来源的 `tags`） |
-| `ExpertPack` / `ExpertPersona` / `ExpertAssetRef` | 专家导出契约（`pack_format 3`：persona、技能与资产引用、展示元数据） |
+| `ExpertPack` / `ExpertPersona` / `ExpertAssetRef` | 专家导出契约（`pack_format 5`：persona、技能与资产引用、展示元数据、连接器分类） |
 | `ConnectorSummary` / `ConnectorDetail` / `ConnectorStatusView` | 连接器目录视图、运行时连通性与探测结果 |
 | `ConnectorRegistration` / `ConnectorCredential` | 动态 MCP 连接器注册配置与凭据表单状态 |
 | `ConversationView` / `ConversationMessage` / `ConversationEvent` | 会话视图、历史消息结构及流式增量事件模型 |
@@ -299,6 +299,17 @@ export interface ConnectorSummary {
   auth_transport: "none" | "oauth";
   /** 当前是否已启用 */
   enabled: boolean;
+  /**
+   * 本地化展示标签（`fp-23`）。来源二选一：市场索引行，或已安装组件的声明。
+   * 两者都没有时键缺省 —— 空数组不等于“没有标签”，它说的是“声明过、但是空的”。
+   */
+  tags?: LocalizedText[] | null;
+  /**
+   * 分类的**原始引用**（如 `finance-tax`）。解析后的分类名不在实体面上，
+   * 走 `store.categories()` 一次取全量字典再本地 join（doc `44` D4）。
+   * 字典里查不到就保持原样，宿主不拿 id 猜名字。
+   */
+  category_id?: string | null;
 }
 
 export interface ConnectorDetail extends ConnectorSummary {
@@ -806,6 +817,13 @@ export interface ExpertConnectorRef {
   enabled: boolean;
   /** 快照根目录相对路径（例如 "avatars/connectors/github.svg"）；必须已登记于包的 assets 列表 */
   icon?: string | null;
+  /**
+   * 本地化展示标签（`pack_format 5` 起）。与 `expert-pack.json` 的顶层 `tags`
+   * 同形，来源是该连接器组件的声明；未声明时 `null`。
+   */
+  tags?: LocalizedText[] | null;
+  /** 分类原始引用（`pack_format 5` 起）；解析走 `store.categories()`，宿主不给解析结果 */
+  category_id?: string | null;
 }
 ```
 
@@ -1130,7 +1148,7 @@ export interface ExpertAssetRef {
 }
 
 export interface ExpertPack {
-  /** 包格式契约版本号（当前最新为 3） */
+  /** 包格式契约版本号（当前最新为 5） */
   pack_format: number;
   /** 导出的实体种类（agent | team） */
   kind: "agent" | "team";
@@ -1175,6 +1193,17 @@ export function readSkillFile(
 3. **悬空引用判定**：`danglingSkills` 产生于本地未安装该技能，或宿主未开启 `skill_files` 能力位。该列表为空时，方可确保离线完整可用。
 4. **增量写入特性**：物化导出采用增量写入，不会清理目标目录中既有的无关文件。版本升级重新导出时，建议指定新目录或预先清空目标路径。
 5. **按需流式拉取**：`pack.skills` 仅包含元数据引用，具体二进制由 SDK 通过 `skill/files` 与 `skill/file` 流式拉取。跨环境迁移时需完整携带物化后的 `skills/` 目录。
+
+#### 连接器分类（`fp-23` / `pack_format 5` 起随包导出）
+
+`pack_format 5` 起 `pack.connectors[]` 的每一项也携带市场声明的分类，与顶层 `tags` / `category_id` 同形：
+
+- `connectors[].tags`：该连接器组件的本地化标签，未声明时为 `null`。
+- `connectors[].category_id`：分类原始引用（如 `finance-tax`），解析同样要求消费方持有等价字典。
+
+作用域与 `pack.assets` **相反、与顶层 `tags` 一致**：连接器的分类是**逐组件**声明，不是快照级——同一个包里不同连接器各有各的分类。`pack_format < 5` 的历史包里这两个键**缺席**（不是 `null`、不是空数组），消费方不得把它们当成「已声明但为空」。
+
+同样的分类信息也出现在目录面：`harness.connectors.list()` / `get()` 返回的 `ConnectorSummary` 带 `tags` 与 `category_id`，`harness.store.list()` 的 `StoreItem` 另带已 join 好的 `category` 对象。实体面一律只给 `category_id`：要分类名就调一次 `store.categories()` 拿全量字典本地 join（`store/categories` 返回的是**市场声明的字典**，包含零条目的分类；查不到的 id 保持原样，宿主不会拿 id 当名字）。
 
 ---
 

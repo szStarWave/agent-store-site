@@ -43,7 +43,7 @@ The protocol package serves as the definitive source of truth for wire interacti
 
 | Export symbol | Contract definition and usage |
 | --- | --- |
-| `APP_SERVER_PROTOCOL_VERSION` | Protocol fingerprint constant (currently `"fp-22"`). Enforces strict equality during handshakes |
+| `APP_SERVER_PROTOCOL_VERSION` | Protocol fingerprint constant (currently `"fp-23"`). Enforces strict equality during handshakes |
 | `InitializeRequest` / `InitializeResult` | Protocol handshake payloads exchanging protocol versions, client identities, and host capabilities |
 | `ClientInfo` / `ClientCapabilities` | Client identity declarations (name, version) and feature subscriptions (`events`, `approvals`, `team_runtime`) |
 | `StoreList` / `StoreItem` / `StoreInstallResult` | Unified catalog structures and installation receipt models |
@@ -51,7 +51,7 @@ The protocol package serves as the definitive source of truth for wire interacti
 | `AgentSummary` / `AgentDetail` | Agent expert catalog summaries and detailed configuration views (both carry `tags` / `category_id`) |
 | `TeamSummary` / `TeamDetail` | Expert team summaries and multi-agent topologies (package-level `tags` / `category_id`) |
 | `SkillSummary` / `SkillDetail` | Atomic skill metadata and permission flags (with `tags` from the market index row) |
-| `ExpertPack` / `ExpertPersona` / `ExpertAssetRef` | Expert export contract (`pack_format 3`: persona, skill and asset references, display metadata) |
+| `ExpertPack` / `ExpertPersona` / `ExpertAssetRef` | Expert export contract (`pack_format 5`: persona, skill and asset references, display metadata, connector classification) |
 | `ConnectorSummary` / `ConnectorDetail` / `ConnectorStatusView` | Connector catalog views, runtime health statuses, and probe outcomes |
 | `ConnectorRegistration` / `ConnectorCredential` | Dynamic MCP connector registration inputs and credential form state models |
 | `ConversationView` / `ConversationMessage` / `ConversationEvent` | Conversation models, transcript message structures, and streaming delta events |
@@ -297,6 +297,19 @@ export interface ConnectorSummary {
   auth_transport: "none" | "oauth";
   /** Whether connector is currently activated */
   enabled: boolean;
+  /**
+   * Localized display tags (`fp-23`). One of two sources: the market index row,
+   * or the installed component's declaration. Absent when neither declares any
+   * — an empty array means "declared, and empty", not "no tags".
+   */
+  tags?: LocalizedText[] | null;
+  /**
+   * The **raw** category reference (e.g. `finance-tax`). The resolved category
+   * is deliberately not on the entity face: call `store.categories()` once and
+   * join locally (doc `44` D4). An id the dictionary does not know stays as it
+   * is — the host never guesses a name from an id.
+   */
+  category_id?: string | null;
 }
 
 export interface ConnectorDetail extends ConnectorSummary {
@@ -804,6 +817,14 @@ export interface ExpertConnectorRef {
   enabled: boolean;
   /** Snapshot-relative path (e.g. "avatars/connectors/github.svg"); must be listed in pack assets */
   icon?: string | null;
+  /**
+   * Localized display tags (since `pack_format 5`). Same shape as the pack's
+   * top-level `tags`; the value comes from the connector component's own
+   * declaration, and is `null` when there is none.
+   */
+  tags?: LocalizedText[] | null;
+  /** Raw category reference (since `pack_format 5`); resolve via `store.categories()`, never guessed here */
+  category_id?: string | null;
 }
 ```
 
@@ -1132,7 +1153,7 @@ export interface ExpertAssetRef {
 }
 
 export interface ExpertPack {
-  /** Package specification format version (currently 3) */
+  /** Package specification format version (currently 5) */
   pack_format: number;
   /** Exported entity type (agent | team) */
   kind: "agent" | "team";
@@ -1177,6 +1198,17 @@ In-memory skill byte retrieval patterns are documented in [TypeScript SDK Exampl
 3. **Dangling reference causes**: `danglingSkills` occurs when a skill is not installed locally or the host lacks the `skill_files` capability bit. An empty list confirms full offline readiness.
 4. **Incremental write behavior**: Materialization writes incrementally without deleting existing files in the target directory. When upgrading versions, export to a new directory or clean the target folder first.
 5. **Decoupled binary transfer**: `pack.skills` contains metadata references only; binaries are retrieved on demand via `skill/files` and `skill/file`. To relocate to another host, copy the entire materialized `skills/` directory.
+
+#### Connector classification (since `fp-23` / `pack_format 5`)
+
+From `pack_format 5`, each entry of `pack.connectors[]` also carries the classification the market declares, in the same shape as the pack's top-level `tags` / `category_id`:
+
+- `connectors[].tags`: localized tags of that connector component; `null` when none were declared.
+- `connectors[].category_id`: the raw category reference (e.g. `finance-tax`); resolving it likewise requires the consumer to hold an equivalent dictionary.
+
+The scope is the **opposite of `pack.assets` and the same as the top-level `tags`**: a connector's classification is declared **per component**, not per snapshot — different connectors in one pack have their own categories. In packs older than `pack_format 5` these two keys are **absent** (not `null`, not an empty array); a consumer must not read that as "declared and empty".
+
+The same classification is available on the catalog face: `ConnectorSummary` from `harness.connectors.list()` / `get()` carries `tags` and `category_id`, and `StoreItem` from `harness.store.list()` additionally carries a joined `category` object. Entity faces only ever expose `category_id`: to get a human-readable name, call `store.categories()` once and join locally. That endpoint returns the **market-declared dictionary** — including categories with zero entries — and an id the dictionary does not know stays as it is; the host never invents a name from an id.
 
 ---
 
