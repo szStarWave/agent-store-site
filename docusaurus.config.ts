@@ -102,7 +102,7 @@ function docsPlugin(lang: string): [string, DocsOptions] {
 
 const config: Config = {
   title: "Flowy Agent Store",
-  tagline: "本地优先的单文件 Agent 运行时",
+  tagline: "本地优先的 Agent 运行时 SDK",
   favicon: "favicon.ico",
 
   // 线上由 EdgeOne Makers 托管；子路径部署用 BASE_PATH 覆盖（与旧站一致）。
@@ -230,13 +230,15 @@ const config: Config = {
         { type: "custom-localeLink", to: "/market", label: "nav.market", position: "left" },
         { type: "custom-localeLink", to: "/docs", label: "nav.docs", position: "left" },
         {
-          href: "https://github.com/Michael-Lfx/allo",
+          href: "https://github.com/szStarWave/agent-store-sdk",
           label: "GitHub",
           position: "right",
         },
         {
+          // 2026-12-05 起不再分发可执行文件，本仓的 Releases 已空；
+          // "安装"这一入口指向唯一的分发渠道：npm。
           type: "custom-localeLink",
-          href: "https://github.com/szStarWave/agent-store-site/releases",
+          href: "https://www.npmjs.com/package/@flowy-agent-store/sdk",
           label: "nav.download",
           position: "right",
         },
@@ -282,9 +284,9 @@ const config: Config = {
             { label: "nav.market", to: "/market" },
             {
               label: "footer.releases",
-              href: "https://github.com/szStarWave/agent-store-site/releases",
+              href: "https://www.npmjs.com/package/@flowy-agent-store/sdk",
             },
-            { label: "footer.github", href: "https://github.com/Michael-Lfx/allo" },
+            { label: "footer.github", href: "https://github.com/szStarWave/agent-store-sdk" },
           ],
         },
       ],
