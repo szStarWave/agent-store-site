@@ -10,6 +10,7 @@ import {
   compareDeliverable,
   compareIgnoreRules,
   compareListing,
+  readListing,
   readSnapshot,
 } from "./check-market.mjs";
 import { listFiles } from "./sync-market-tree.mjs";
@@ -120,6 +121,37 @@ describe("checkSnapshot", () => {
       snapshotEntries: [],
     });
     expect(rules(findings)).toEqual(["snapshot.base"]);
+  });
+});
+
+describe("readListing", () => {
+  /**
+   * 行尾属于契约。Windows 上 `core.autocrlf=true` + 没有 `.gitattributes` 会把提交里的
+   * LF 改写成 CRLF，每条路径末尾多一个 `\r`；两个集合从此完全不交，表现为"少了 N 个、
+   * 又多出 N 个"（N 恰好是行数），看不出真因。这两条把行为钉住。
+   */
+  async function listingDir(text) {
+    const dir = await mkdtemp(path.join(tmpdir(), "market-listing-"));
+    await writeFile(path.join(dir, "_files.txt"), text, "utf8");
+    return dir;
+  }
+
+  test("LF listing parses cleanly", async () => {
+    const dir = await listingDir("a.md\nb/c.png\n");
+    try {
+      expect(readListing(dir)).toEqual({ crlf: false, entries: ["a.md", "b/c.png"] });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a CRLF listing reports crlf and still yields clean paths", async () => {
+    const dir = await listingDir("a.md\r\nb/c.png\r\n");
+    try {
+      expect(readListing(dir)).toEqual({ crlf: true, entries: ["a.md", "b/c.png"] });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 

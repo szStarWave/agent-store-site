@@ -1,0 +1,4 @@
+# `_files.txt` 是逐行路径清单，行尾属于契约：CRLF 会让每条路径末尾多一个 `\r`，
+# 于是消费方看起来"清单里全是陌生路径"。这些文件在任何平台都必须是 LF，不能被
+# `core.autocrlf` 改写。新增市场时无需再改这里——通配符已经覆盖。
+market-source/**/_files.txt text eol=lf

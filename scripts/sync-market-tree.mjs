@@ -230,7 +230,22 @@ async function validate(name, destDir) {
 
   // 清单就是镜像契约：它必须与树完全一致。
   // 顺序不属于契约——它按 `listFiles` 的顺序生成。
-  const listed = (await readFile(path.join(destDir, LISTING), "utf8")).split("\n").filter((line) => line !== "");
+  //
+  // 行尾**是**契约的一部分：清单是逐行路径，`\r` 会变成路径的一部分。Windows 上
+  // `core.autocrlf=true` 且没有 `.gitattributes` 时，检出会把提交里的 LF 改写成 CRLF，
+  // 于是每一行都多一个尾随 `\r` —— 读起来像是"清单少了 N 个文件、又多出 N 个不存在的文件"
+  // （N 恰好等于行数），完全看不出真因。这里先单独判一次，给出能直接照做的结论。
+  const listingText = await readFile(path.join(destDir, LISTING), "utf8");
+  if (listingText.includes("\r\n")) {
+    findings.push(
+      `${name}: ${LISTING} has CRLF line endings — it must be LF ` +
+        `(git rewrote it on checkout; see .gitattributes, then re-checkout the file)`,
+    );
+  }
+  const listed = listingText
+    .split("\n")
+    .map((line) => line.replace(/\r$/, ""))
+    .filter((line) => line !== "");
   const actual = await listFiles(destDir);
   const missing = actual.filter((rel) => !listed.includes(rel));
   const phantom = listed.filter((rel) => !actual.includes(rel));

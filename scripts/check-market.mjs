@@ -385,15 +385,33 @@ function ignoreRuleFindings(markets) {
   return probes.flatMap(({ market, paths }) => compareIgnoreRules(market, paths, matched));
 }
 
+/**
+ * 读取一份 `_files.txt`。
+ *
+ * 行尾是契约的一部分：Windows 上 `core.autocrlf=true` 且没有 `.gitattributes` 时，
+ * 检出会把提交里的 LF 改写成 CRLF，于是每条路径末尾多一个 `\r` —— 两个集合从此完全不交，
+ * 表现为"清单少了 N 个文件、又多出 N 个不存在的文件"（N 恰好是行数），看不出真因。
+ * 这里统一去掉尾随 `\r`，并把"这份清单是 CRLF"单独报出来，指向真正的修法。
+ */
+export function readListing(dir) {
+  const text = readFileSync(path.join(dir, LISTING), "utf8");
+  return {
+    crlf: text.includes("\r\n"),
+    entries: text
+      .split("\n")
+      .map((line) => line.replace(/\r$/, ""))
+      .filter((line) => line !== ""),
+  };
+}
+
+const CRLF_HINT =
+  `${LISTING} has CRLF line endings — it must be LF ` +
+  `(git rewrote it on checkout; see .gitattributes, then re-checkout the file)`;
+
 /** 给每个市场跑规则 6，产出可按市场合并的 `checkMarkets` 结果。 */
 function deliverableFindings(markets) {
   const listed = new Map(
-    markets.map((market) => [
-      market,
-      readFileSync(path.join(sourceRoot, market, LISTING), "utf8")
-        .split("\n")
-        .filter((line) => line !== ""),
-    ]),
+    markets.map((market) => [market, readListing(path.join(sourceRoot, market)).entries]),
   );
   const paths = [...listed].flatMap(([market, rels]) => rels.map((rel) => `${marketPrefix(market)}/${rel}`));
   const undeliverable = undeliverablePaths(paths);
@@ -429,11 +447,12 @@ export async function checkMarket(market, snapshot) {
   }
 
   const entries = Array.isArray(parsed[manifest.entries]) ? parsed[manifest.entries] : [];
-  const listed = readFileSync(path.join(destDir, LISTING), "utf8").split("\n").filter((line) => line !== "");
+  const listing = readListing(destDir);
 
   return {
     market,
     findings: [
+      ...(listing.crlf ? [finding(market, "listing.crlf", `${market}: ${CRLF_HINT}`)] : []),
       ...checkManifestDuplicates(market, entries),
       ...checkSnapshot(market, {
         manifestEntries: entries,
@@ -441,7 +460,7 @@ export async function checkMarket(market, snapshot) {
         base: snapshot.base,
         fileExists: (rel) => existsSync(path.join(sourceRoot, rel)),
       }),
-      ...compareListing(market, listed, await listFiles(destDir)),
+      ...compareListing(market, listing.entries, await listFiles(destDir)),
     ],
   };
 }

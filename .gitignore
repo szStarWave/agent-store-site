@@ -64,3 +64,4 @@ Thumbs.db
 #   .env above           — secret hygiene outranks market fidelity. If a payload
 #                          ever ships one, `ignore.market-tree` reports it rather
 #                          than dropping it silently.
+.alma-snapshots
