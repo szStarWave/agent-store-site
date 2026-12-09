@@ -5,7 +5,6 @@ import {
   Bot,
   Box,
   Cpu,
-  Download,
   FileDown,
   GitBranch,
   History,
@@ -23,15 +22,7 @@ import {
 
 import { useLanguage, useTranslation } from "../i18n";
 import { revealDelay, useRevealAll, useSpotlight } from "../lib/effects";
-import {
-  ARCH_LABELS,
-  installScriptUrl,
-  PLATFORM_LABELS,
-  RELEASED_PLATFORMS,
-  releaseAssetUrl,
-  releasesPageUrl,
-  githubUrl,
-} from "../lib/platform";
+import { githubUrl } from "../lib/platform";
 import PageMeta from "../components/PageMeta";
 import FaqSection from "../components/FaqSection";
 import CopyButton from "../components/CopyButton";
@@ -248,73 +239,36 @@ function MetricsSection() {
 }
 
 /* ── 安装卡片组件（供工作流第一步复用） ────────────────────────── */
+// 2026-12-05：SDK 不再分发可执行文件。这里只展示 npm 安装与最小用法，
+// 官网不再提供脚本安装 / 平台归档下载。
+const INSTALL_COMMAND = "npm i @flowy-agent-store/sdk";
+const USAGE_SNIPPET = `import { launchHarness } from "@flowy-agent-store/sdk";
+
+const harness = await launchHarness({
+  client: { name: "my-app", version: "1.0.0" },
+});
+
+const items = await harness.store.list();   // 浏览目录
+await harness.store.install(items[0]);      // 安装条目
+await harness.close();                      // 关闭内置宿主`;
+
 function InstallCard({ lang }: { lang: ReturnType<typeof useLanguage> }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<"auto" | "manual">("auto");
-  const [oneLiner, setOneLiner] = useState("");
-
-  useEffect(() => {
-    setOneLiner(`irm ${window.location.origin}${installScriptUrl()} | iex`);
-  }, []);
 
   return (
     <div className="install-card" id="download">
-      <div className="install-tabs" role="tablist" aria-label={t("landing.install.title")}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "auto"}
-          className="install-tab"
-          onClick={() => setTab("auto")}
-        >
-          {t("landing.install.tabAuto")}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "manual"}
-          className="install-tab"
-          onClick={() => setTab("manual")}
-        >
-          {t("landing.install.tabManual")}
-        </button>
+      <p className="install-hint">{t("landing.install.npmHint")}</p>
+      <div className="install-cmd">
+        <code>{INSTALL_COMMAND}</code>
+        <CopyButton text={INSTALL_COMMAND} label={t("landing.install.copy")} />
       </div>
-
-      <div className="install-panel">
-        {tab === "auto" ? (
-          <>
-            <p className="install-hint">{t("landing.install.cmdHint")}</p>
-            <div className="install-cmd">
-              <code>{oneLiner || `irm ${installScriptUrl()} | iex`}</code>
-              <CopyButton text={oneLiner || `irm ${installScriptUrl()} | iex`} label={t("landing.install.copy")} />
-            </div>
-            <p className="install-note">{t("landing.install.cmdNote")}</p>
-            <p className="install-note">
-              <a href={installScriptUrl()} target="_blank" rel="noreferrer">
-                {t("landing.install.viewScript")}
-              </a>
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="install-hint">{t("landing.install.manualHint")}</p>
-            <div className="install-platforms">
-              {RELEASED_PLATFORMS.map((p) => (
-                <a key={`${p.os}-${p.arch}`} className="install-platform" href={releaseAssetUrl(p)}>
-                  <Download size={15} aria-hidden="true" />
-                  <span className="install-platform-os">{PLATFORM_LABELS[p.os][lang]}</span>
-                  <span className="install-platform-arch">{ARCH_LABELS[p.arch][lang]}</span>
-                </a>
-              ))}
-            </div>
-            <p className="install-note">
-              <a href={releasesPageUrl()} target="_blank" rel="noreferrer">
-                {t("landing.install.releases")}
-              </a>
-            </p>
-          </>
-        )}
-      </div>
+      <pre className="install-snippet">
+        <code>{USAGE_SNIPPET}</code>
+      </pre>
+      <p className="install-note">{t("landing.install.npmNote")}</p>
+      <p className="install-note">
+        <Link to={`/${lang}/docs/typescript-sdk`}>{t("landing.install.docs")}</Link>
+      </p>
     </div>
   );
 }

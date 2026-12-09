@@ -4,7 +4,7 @@
 
 ## 平台
 
-当前官方提供 **Windows x64** 预编译二进制构建；其他系统平台处于规划阶段。二进制构建通过 [GitHub Releases](https://github.com/szStarWave/agent-store-site/releases) 提供分发（当前预览版本标记为 pre-release）。
+**2026-12-05 起不再分发任何预编译二进制。** SDK 是纯 JavaScript 包，随 npm 发布，凡支持 **Node.js ≥ 22**（或 Bun 1.1+）的系统都可运行，无平台构建差异、无原生扩展。
 
 | 操作系统 | 架构 | 状态 |
 | --- | --- | --- |

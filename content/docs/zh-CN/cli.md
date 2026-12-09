@@ -1,4 +1,8 @@
-# 命令行用法
+# 命令行用法（已停发的单文件 CLI）
+
+> **2026-12-05 起不再分发**：`flowy-agent-store` 单文件 CLI 已退出发布渠道（npm 与 GitHub Release 均不再提供）。
+> SDK 使用者请改看 [快速开始](/zh-CN/docs/quick-start) 与 [TypeScript SDK 接口](/zh-CN/docs/typescript-sdk)；
+> 本文仅作为历史参数说明保留。
 
 `flowy-agent-store` 是单文件运行时统一入口：后端服务与内嵌 Web UI 共用同一网络端口。默认直接运行即进入服务模式，并提供可选的 `init` 交互式向导。
 

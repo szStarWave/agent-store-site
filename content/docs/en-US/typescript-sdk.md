@@ -43,7 +43,7 @@ The protocol package serves as the definitive source of truth for wire interacti
 
 | Export symbol | Contract definition and usage |
 | --- | --- |
-| `APP_SERVER_PROTOCOL_VERSION` | Protocol fingerprint constant (currently `"fp-21"`). Enforces strict equality during handshakes |
+| `APP_SERVER_PROTOCOL_VERSION` | Protocol fingerprint constant (currently `"fp-23"`). Enforces strict equality during handshakes |
 | `InitializeRequest` / `InitializeResult` | Protocol handshake payloads exchanging protocol versions, client identities, and host capabilities |
 | `ClientInfo` / `ClientCapabilities` | Client identity declarations (name, version) and feature subscriptions (`events`, `approvals`, `team_runtime`) |
 | `StoreList` / `StoreItem` / `StoreInstallResult` | Unified catalog structures and installation receipt models |
@@ -51,7 +51,7 @@ The protocol package serves as the definitive source of truth for wire interacti
 | `AgentSummary` / `AgentDetail` | Agent expert catalog summaries and detailed configuration views (both carry `tags` / `category_id`) |
 | `TeamSummary` / `TeamDetail` | Expert team summaries and multi-agent topologies (package-level `tags` / `category_id`) |
 | `SkillSummary` / `SkillDetail` | Atomic skill metadata and permission flags (with `tags` from the market index row) |
-| `ExpertPack` / `ExpertPersona` / `ExpertAssetRef` | Expert export contract (`pack_format 3`: persona, skill and asset references, display metadata) |
+| `ExpertPack` / `ExpertPersona` / `ExpertAssetRef` | Expert export contract (`pack_format 5`: persona, skill and asset references, display metadata, connector classification) |
 | `ConnectorSummary` / `ConnectorDetail` / `ConnectorStatusView` | Connector catalog views, runtime health statuses, and probe outcomes |
 | `ConnectorRegistration` / `ConnectorCredential` | Dynamic MCP connector registration inputs and credential form state models |
 | `ConversationView` / `ConversationMessage` / `ConversationEvent` | Conversation models, transcript message structures, and streaming delta events |
@@ -297,6 +297,19 @@ export interface ConnectorSummary {
   auth_transport: "none" | "oauth";
   /** Whether connector is currently activated */
   enabled: boolean;
+  /**
+   * Localized display tags (`fp-23`). One of two sources: the market index row,
+   * or the installed component's declaration. Absent when neither declares any
+   * — an empty array means "declared, and empty", not "no tags".
+   */
+  tags?: LocalizedText[] | null;
+  /**
+   * The **raw** category reference (e.g. `finance-tax`). The resolved category
+   * is deliberately not on the entity face: call `store.categories()` once and
+   * join locally (doc `44` D4). An id the dictionary does not know stays as it
+   * is — the host never guesses a name from an id.
+   */
+  category_id?: string | null;
 }
 
 export interface ConnectorDetail extends ConnectorSummary {
@@ -804,6 +817,14 @@ export interface ExpertConnectorRef {
   enabled: boolean;
   /** Snapshot-relative path (e.g. "avatars/connectors/github.svg"); must be listed in pack assets */
   icon?: string | null;
+  /**
+   * Localized display tags (since `pack_format 5`). Same shape as the pack's
+   * top-level `tags`; the value comes from the connector component's own
+   * declaration, and is `null` when there is none.
+   */
+  tags?: LocalizedText[] | null;
+  /** Raw category reference (since `pack_format 5`); resolve via `store.categories()`, never guessed here */
+  category_id?: string | null;
 }
 ```
 
@@ -819,6 +840,28 @@ Consumption contract and boundary guarantees:
 2. **Zero-overhead SDK materialization**: The `materializePack` method transparently handles both addressing frames — skill icons are written to `<dir>/skills/<name>/assets/icon.*`, while connector icons are written to `<dir>/avatars/connectors/…` (and automatically registered in `ExportResult.writtenAssets`). Callers require no custom asset-writing logic.
 3. **Reachability scope boundary for `connectors[].icon`**: This field is present only when the connector itself declares an independent icon (under current market schemas, single-connector entries). Connectors declared within a team package via `mcpServers` lack an independent icon physical source, and their `icon` field is **permanently absent**. The host does not broadcast team-level package icons to internal connectors to prevent ambiguous visual asset ownership; consumers must handle absence as expected behavior and fall back to default placeholders.
 4. **Distinction between field absence and null values (Field Absence vs null)**: An absent key indicates "no icon configured for this entry", maintaining clear distinction from format-level feature omission; export packages with `pack_format < 4` never contain these keys. Historical installed snapshots are not retroactively populated; callers must execute `store.updateEntry` or reinstall the entry to generate updated snapshots containing icon references.
+
+### 3.4 Reading installed resources in place (`store.resources`)
+
+`exportAgent` / `exportTeam` exist to **move assets elsewhere** (they re-fetch bytes and write them into a target directory). A caller that runs its own agent and consumes assets on the same machine can read them in place instead, with no second copy:
+
+```ts
+const manifest = await harness.store.resources(snapshotId);
+// manifest.root — the one absolute path: the immutable snapshot directory
+// manifest.skills[] / personas[] / assets[] / connectors[] — every other path is POSIX-relative to root
+```
+
+- Check `handshake.capabilities.resources` first; `install()` / `update()` replies also carry `resources` (best effort — an unreadable manifest never fails the install).
+- The manifest describes the **installed** view only: after uninstall the call answers `not_found`; `content_digest` tells you whether a cached manifest is stale; `assets_truncated` is `true` when the asset inventory hit its ceiling.
+- Paths are **locators**, not a new file read face: `skill/files` / `import/asset` remain the path-checked readers, and `root` is not writable.
+- Call connectors through `connectors[].id` (the id `connector/call` takes); `mcp_server_id` is only the host's MCP row id and is never used for calls.
+
+When you want a **usable local directory** without duplicating bytes, use the SDK's `materializeInstalled`: it mirrors the manifest's skills / personas / assets into a target directory with hard links (copying per file when linking fails) and reports `linked` / `copied`. Pass `{ link: false }` to force copies. Hard links do not hurt later portability — `cp -r`, zip and container builds all materialize the bytes; only an in-place edit writes back into the snapshot.
+
+```ts
+const result = await materializeInstalled(harness, snapshotId, "./expert");
+// result.dir / result.linked / result.copied / result.assets_truncated
+```
 
 ---
 ## 4. @flowy-agent-store/sdk — Node host orchestration
@@ -1110,7 +1153,7 @@ export interface ExpertAssetRef {
 }
 
 export interface ExpertPack {
-  /** Package specification format version (currently 3) */
+  /** Package specification format version (currently 5) */
   pack_format: number;
   /** Exported entity type (agent | team) */
   kind: "agent" | "team";
@@ -1156,6 +1199,17 @@ In-memory skill byte retrieval patterns are documented in [TypeScript SDK Exampl
 4. **Incremental write behavior**: Materialization writes incrementally without deleting existing files in the target directory. When upgrading versions, export to a new directory or clean the target folder first.
 5. **Decoupled binary transfer**: `pack.skills` contains metadata references only; binaries are retrieved on demand via `skill/files` and `skill/file`. To relocate to another host, copy the entire materialized `skills/` directory.
 
+#### Connector classification (since `fp-23` / `pack_format 5`)
+
+From `pack_format 5`, each entry of `pack.connectors[]` also carries the classification the market declares, in the same shape as the pack's top-level `tags` / `category_id`:
+
+- `connectors[].tags`: localized tags of that connector component; `null` when none were declared.
+- `connectors[].category_id`: the raw category reference (e.g. `finance-tax`); resolving it likewise requires the consumer to hold an equivalent dictionary.
+
+The scope is the **opposite of `pack.assets` and the same as the top-level `tags`**: a connector's classification is declared **per component**, not per snapshot — different connectors in one pack have their own categories. In packs older than `pack_format 5` these two keys are **absent** (not `null`, not an empty array); a consumer must not read that as "declared and empty".
+
+The same classification is available on the catalog face: `ConnectorSummary` from `harness.connectors.list()` / `get()` carries `tags` and `category_id`, and `StoreItem` from `harness.store.list()` additionally carries a joined `category` object. Entity faces only ever expose `category_id`: to get a human-readable name, call `store.categories()` once and join locally. That endpoint returns the **market-declared dictionary** — including categories with zero entries — and an id the dictionary does not know stays as it is; the host never invents a name from an id.
+
 ---
 
 ## 5. Protocol communication and HTTP route binding
@@ -1180,7 +1234,7 @@ export function httpRouteTable(): Record<string, HttpRouteInfo>;
 
 HTTP modes, transport selection criteria, and direct HTTP invocation patterns are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §6.1.
 
-- Public HTTP endpoints map **56 / 83** protocol methods;
+- Public HTTP endpoints map **57 / 84** protocol methods;
 - Stateful real-time streaming methods (such as `follow`) and privileged local administrative operations are excluded from HTTP bindings.
 
 ### 5.2 Approval decision CAS optimistic concurrency control

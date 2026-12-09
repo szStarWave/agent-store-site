@@ -1,4 +1,9 @@
-# CLI usage
+# CLI usage (the retired single binary)
+
+> **No longer distributed as of 2026-12-05**: the `flowy-agent-store` single-binary CLI has left the release
+> channels (neither npm nor GitHub Release provides it any more). SDK users should start from
+> [Quick start](/en-US/docs/quick-start) and the [TypeScript SDK reference](/en-US/docs/typescript-sdk);
+> this page is kept as historical parameter documentation only.
 
 `flowy-agent-store` serves as the entry point for the single-binary runtime: the backend service and embedded Web UI share the same network port. Running directly starts server mode by default, and an optional `init` interactive wizard is available for initial configuration.
 
