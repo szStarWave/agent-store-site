@@ -2,27 +2,27 @@ const enUS = {
   nav: {
     market: "Market",
     docs: "Docs",
-    download: "Download",
+    download: "Install",
     github: "GitHub",
     themeLight: "Light",
     themeDark: "Dark",
     lang: "Language",
   },
   footer: {
-    tagline: "A local-first, lightweight single-file agent runtime.",
+    tagline: "A local-first agent runtime, delivered as an SDK.",
     docs: "Docs",
     resources: "Resources",
-    releases: "Releases",
+    releases: "npm packages",
     github: "GitHub",
     copyright:
       "© Flowy Agent Store contributors. Designed and built with a local-first architecture.",
   },
   landing: {
-    eyebrow: "Local-first · Single-file runtime",
+    eyebrow: "Local-first · In-process runtime",
     heroBadge: "Open source on GitHub · Permissive license",
-    heroTitle: "The Local-First Agent Runtime & Visual Workbench",
+    heroTitle: "Drop the agent runtime into the app you already have",
     heroSubtitle:
-      "A native Rust single binary with zero external dependencies. Execution contexts, sensitive credentials, and session states remain 100% on your device. Preloaded with 380+ expert agents, 260+ skills, and 220+ MCP connectors for deterministic multi-agent orchestration.",
+      "One npm install. The host runs inside your own process — no child process, no port, no native binary. Experts, skills, and connectors install into a local directory as immutable snapshots, and credentials and session state never leave the machine.",
     heroCtaStart: "Get Started Now",
     heroCtaDocs: "System Documentation",
     heroCtaMarket: "Explore Marketplace",
@@ -37,36 +37,36 @@ const enUS = {
       settings: "Global settings: multi-model routing, theme preferences, and App Server runtime flags",
     },
     metrics: [
-      { value: "380+", label: "Curated Expert Agents", desc: "Covering coding, data analysis, copywriting, and DevOps" },
-      { value: "260+", label: "Atomic Tool Skills", desc: "Out-of-the-box tool capabilities mounted dynamically by agents" },
-      { value: "220+", label: "MCP Connectors", desc: "Seamless bridge to external tools, repositories, and enterprise databases" },
+      { value: "403", label: "Curated Expert Agents", desc: "Covering coding, data analysis, copywriting, and DevOps" },
+      { value: "1,889", label: "Atomic Tool Skills", desc: "Out-of-the-box tool capabilities mounted dynamically by agents" },
+      { value: "476", label: "MCP Connectors", desc: "Seamless bridge to external tools, repositories, and enterprise databases" },
       { value: "100%", label: "Local Data Sovereignty", desc: "Session history, runtime state, and secrets physically stay on your machine" },
-      { value: "0 Deps", label: "Single-Binary Delivery", desc: "Built with native Rust core; runs without Node.js, Python, or Docker" },
+      { value: "0", label: "Native Binaries", desc: "The host is TypeScript running in your Node process; nothing to download per platform" },
     ],
     workflow: {
-      tag: "Seamless Workflow",
-      title: "Three Steps to Deterministic Multi-Agent Collaboration",
-      subtitle: "From a single command to a full-featured visual workbench in seconds. Experience unprecedented local-first fluidity.",
+      tag: "Getting Started",
+      title: "Three Steps to Wire the Host Into Your App",
+      subtitle: "From install to a real call usually takes a few minutes.",
       step1: {
-        badge: "01 · Instant Setup",
-        title: "Launch Runtime with a Single Command",
-        desc: "No complex dependencies or external databases. A single command boots the local App Server and automatically opens your browser workbench.",
+        badge: "01 · Install",
+        title: "Install the SDK and start the in-process host",
+        desc: "After npm i @flowy-agent-store/sdk, call launchHarness(): the host starts inside the current process, claims a loopback port, and completes the protocol handshake.",
       },
       step2: {
-        badge: "02 · Asset Mounting",
-        title: "One-Click Mounting with Immutable Snapshots",
-        desc: "Install experts, skills, and connectors from the official market. Automatic security linting and full-tree SHA-256 pinning make assets active immediately.",
+        badge: "02 · Assemble",
+        title: "Materialize market assets as local snapshots",
+        desc: "store.install() imports experts, skills, and connectors into the local directory. Before writing it rejects path traversal and symlink escapes, then pins the result by content digest.",
       },
       step3: {
-        badge: "03 · Local Loop",
-        title: "Planned DAG Orchestration & Streaming Inference",
-        desc: "Deterministic multi-agent execution powered by Planned DAGs. Real-time streaming of reasoning chains, sandboxed tool calls, and generated artifacts.",
+        badge: "03 · Execute",
+        title: "Planned DAG orchestration and event replay",
+        desc: "Multiple agents schedule through a deterministic DAG, streaming reasoning, tool calls, and structured artifacts; every step lands in an event log that replays with 100% determinism.",
       },
     },
     features: {
       tag: "Architecture",
       title: "Engineered for Reliability, Security & High Concurrency",
-      subtitle: "Eliminating cloud dependencies and brittle prompt chains to build a production-grade local-first foundation.",
+      subtitle: "Dropping cloud dependencies and brittle prompt chains for a production-grade local-first foundation.",
       items: [
         {
           tag: "Security",
@@ -74,14 +74,14 @@ const enUS = {
           desc: "All reasoning scheduling, private codebase audits, and filesystem I/O execute strictly within your local machine. No session telemetry is uploaded.",
         },
         {
-          tag: "Performance",
-          title: "Native Rust Execution Core & Zero Dependencies",
-          desc: "Powered by the native allo engine packaged as a single executable. Minimal memory footprint, high-concurrency async scheduling via Tokio.",
+          tag: "Runtime",
+          title: "In-process host, zero native dependencies",
+          desc: "The host is TypeScript running in your Node process at roughly 220 KB, replacing a 142 MiB executable per platform; no child process, no cross-process IPC, no per-platform packaging.",
         },
         {
           tag: "Orchestration",
           title: "Fixed Rosters & Planned DAG Engine",
-          desc: "Leader planning role generates deterministic DAGs with fine-grained concurrency, localized retries, and dynamic re-planning, avoiding chaotic conversational loops.",
+          desc: "Leader planning generates deterministic DAGs with fine-grained concurrency, localized retries, and dynamic re-planning, avoiding chaotic conversational loops.",
         },
         {
           tag: "Hermetic Sandbox",
@@ -91,7 +91,7 @@ const enUS = {
         {
           tag: "Secret Vault",
           title: "Isolated Credential Enclave & Masking",
-          desc: "Connectors use secret:<KEY> references backed by OS-level encrypted vaults. Protocols and Web UI expose only status and masked tokens, never plaintext.",
+          desc: "Connectors use secret:<KEY> references backed by the local secure store. Protocols and callers only ever see status and masked values, never plaintext.",
         },
         {
           tag: "Determinism",
@@ -103,7 +103,7 @@ const enUS = {
     ecosystem: {
       tag: "Open Ecosystem",
       title: "Broad Support for Leading LLMs & Open Protocols",
-      subtitle: "Seamlessly integrate top-tier cloud models, private local inference backends, and standard tool protocols with zero vendor lock-in.",
+      subtitle: "Integrate top-tier cloud models, private local inference backends, and standard tool protocols with zero vendor lock-in.",
       modelsTag: "Supported LLMs & Local Inference Engines",
       standardsTag: "Standards & Component Formats",
       devsTag: "Developer Tools & Automation Integration",
@@ -115,50 +115,24 @@ const enUS = {
       npmHint: "Install the SDK (dependencies resolve automatically; no build toolchain, nothing to download):",
       npmNote:
         "launchHarness() starts the in-process host and returns a connected client; close() shuts the host down and removes the temp data directory.",
+      version: "Current version {{version}}, matching what is published on npm.",
       docs: "Read the TypeScript SDK docs",
       copy: "Copy command",
-    },
-    why: {
-      title: "Core features & architectural principles",
-      subtitle:
-        "A local-first architecture ensures execution context, sensitive credentials, and runtime state reside exclusively on your local machine, with cloud services limited to catalog indexing, version management, and package distribution.",
-      items: [
-        {
-          title: "Lightweight single binary with zero external dependencies",
-          desc: "A single binary boots the local App Server and browser workbench via one command. Operates without an external database or background daemons, running out of the box in trusted local mode.",
-        },
-        {
-          title: "Seamless ecosystem integration with immutable snapshots",
-          desc: "Experts, skills, and connectors import from the market into your local catalog as immutable snapshots, mounting immediately without requiring process restarts or extra configuration.",
-        },
-        {
-          title: "Comprehensive observability with end-to-end auditability",
-          desc: "Stream execution plan DAGs, event timelines, and generated artifacts in real time. Contextual reasoning and decision paths are persisted across single- and multi-agent runs, supporting full replay.",
-        },
-        {
-          title: "Strict data sovereignty with local credential boundaries",
-          desc: "Contains no remote execution runtime and uploads no session or execution telemetry. When exposing services to a local area network, enable --auth for credential verification and access control.",
-        },
-        {
-          title: "Seamless orchestration by autonomous coding agents",
-          desc: "Provides standardized deployment prompts for coding agents such as Claude Code, Codex, or Cursor to autonomously handle download, initialization, and startup, returning the ready workbench URL.",
-        },
-      ],
     },
     faq: {
       title: "Frequently asked questions",
       items: {
         q1: {
           q: "What are the boundaries of the local-first architecture?",
-          a: "Task execution, credentials, and runtime session state reside strictly on the local host. Cloud interactions are limited to querying market catalog metadata, checking version updates, and downloading package assets. The system includes no remote execution engines and uploads no runtime telemetry.",
+          a: "Task execution, credentials, and runtime session state reside strictly on the local host. Cloud interactions are limited to querying market catalog metadata, checking versions, and fetching asset packages. The system includes no remote execution engines and uploads no runtime telemetry.",
         },
         q2: {
-          q: "Which operating systems and architectures are supported?",
-          a: "Official releases currently provide Windows x64 binaries. Support for macOS (Apple silicon / Intel) and Linux (x64 / arm64) is currently under evaluation and will be scheduled based on platform requirements.",
+          q: "Which operating systems and runtimes are supported?",
+          a: "It ships as an npm package and requires Node.js ≥ 22, so Windows, macOS, and Linux all work. There are no per-platform executables any more, and the host only listens on 127.0.0.1 by default.",
         },
         q3: {
-          q: "Is user authentication required to access the workbench?",
-          a: "Local loopback access defaults to trusted local mode without login requirements. When exposing the server to a local network via --host 0.0.0.0, enabling the --auth flag is recommended; administrator credentials are initialized upon first launch.",
+          q: "Does the host expose a port or require a login?",
+          a: "The default transport is memory — in-process calls with no port at all. With transport: \"ws\" it still binds loopback only and performs no user authentication; if you need to expose it, put your own auth and gateway in front.",
         },
         q4: {
           q: "What asset formats and upstream sources can be imported?",
@@ -167,11 +141,11 @@ const enUS = {
       },
     },
     cta: {
-      title: "Start building your local-first agent environment",
+      title: "Drop the agent runtime into your app",
       subtitle:
-        "Launch your local agent workbench with a single command. Open-source, transparent, and completely local.",
+        "One npm install, the host inside your process, and your data staying on your machine.",
       primary: "Get started",
-      secondary: "Download release",
+      secondary: "Install the SDK",
     },
   },
   market: {
@@ -189,7 +163,7 @@ const enUS = {
   },
   docs: {
     title: "Docs",
-    subtitle: "System architecture, quick start guides, CLI references, and SDK specifications.",
+    subtitle: "System architecture, quick start guides, TypeScript SDK references, and developer specifications.",
     onThisPage: "On this page",
     backToDocs: "Back to documentation",
     notFound: "Document not found",

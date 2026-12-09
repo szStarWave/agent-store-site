@@ -5,7 +5,6 @@ import {
   Bot,
   Box,
   Cpu,
-  FileDown,
   GitBranch,
   History,
   Lock,
@@ -22,7 +21,7 @@ import {
 
 import { useLanguage, useTranslation } from "../i18n";
 import { revealDelay, useRevealAll, useSpotlight } from "../lib/effects";
-import { githubUrl } from "../lib/platform";
+import { githubUrl, RELEASE_VERSION } from "../lib/platform";
 import PageMeta from "../components/PageMeta";
 import FaqSection from "../components/FaqSection";
 import CopyButton from "../components/CopyButton";
@@ -34,14 +33,14 @@ import skillsShot from "../assets/webui/skills.webp";
 
 const META = {
   "zh-CN": {
-    title: "Flowy Agent Store — 本地优先的 Agent 协作工作台与运行时",
+    title: "Flowy Agent Store — 本地优先的 Agent 运行时 SDK",
     description:
-      "Flowy Agent Store 是本地优先的轻量单文件 Agent 运行时：纯 Rust 原生单二进制分发，零外部依赖，极速开箱即用。全链路执行、敏感凭据与会话状态 100% 驻留本机；内置 380+ 专家角色、260+ 技能与 220+ MCP 连接器，支持多 Agent 计划有向无环图（Planned DAG）协同编排。",
+      "Flowy Agent Store 是本地优先的智能体运行时，以 npm 包分发：宿主运行在你的进程内，没有子进程、不占端口、不携带原生二进制。全链路执行、敏感凭据与会话状态 100% 驻留本机；内置 403 专家角色、1,889 技能与 476 MCP 连接器，支持多 Agent 计划有向无环图（Planned DAG）协同编排。",
   },
   "en-US": {
-    title: "Flowy Agent Store — Local-First Agent Runtime & Workbench",
+    title: "Flowy Agent Store — Local-First Agent Runtime SDK",
     description:
-      "Flowy Agent Store is a local-first, lightweight single-file agent runtime powered by a native Rust engine. Preloaded with 380+ expert agents, 260+ skills, and 220+ MCP connectors. Full execution, private credentials, and state remain 100% local, orchestrating deterministic multi-agent Planned DAG workflows.",
+      "Flowy Agent Store is a local-first agent runtime shipped as an npm package: the host runs in your own process, with no child process, no port, and no native binary. Execution, credentials, and session state stay 100% local, with 403 expert agents, 1,889 skills, and 476 MCP connectors orchestrating deterministic multi-agent Planned DAG workflows.",
   },
 } as const;
 
@@ -256,7 +255,7 @@ function InstallCard({ lang }: { lang: ReturnType<typeof useLanguage> }) {
   const { t } = useTranslation();
 
   return (
-    <div className="install-card" id="download">
+    <div className="install-card" id="install">
       <p className="install-hint">{t("landing.install.npmHint")}</p>
       <div className="install-cmd">
         <code>{INSTALL_COMMAND}</code>
@@ -266,6 +265,7 @@ function InstallCard({ lang }: { lang: ReturnType<typeof useLanguage> }) {
         <code>{USAGE_SNIPPET}</code>
       </pre>
       <p className="install-note">{t("landing.install.npmNote")}</p>
+      <p className="install-note">{t("landing.install.version", { version: RELEASE_VERSION })}</p>
       <p className="install-note">
         <Link to={`/${lang}/docs/typescript-sdk`}>{t("landing.install.docs")}</Link>
       </p>
@@ -382,7 +382,9 @@ function FeaturesSection() {
 const ECOSYSTEM_DATA = {
   models: ["OpenAI", "Anthropic Claude", "Qwen 通义千问", "DeepSeek", "Ollama", "vLLM", "SiliconFlow"],
   standards: ["Model Context Protocol (MCP)", "CodeBuddy Plugins", "WorkBuddy Skills", "JSON-RPC 2.0", "SQLite WAL"],
-  tooling: ["TypeScript SDK", "Flowy CLI", "Embedded Web UI", "PowerShell", "cURL / WebSocket"],
+  // `Flowy CLI` 与 `Embedded Web UI` 已随单文件二进制退役：宿主现在只提供 `/api/**`，
+  // 界面由接入它的应用自己提供。
+  tooling: ["TypeScript SDK", "Node.js ≥ 22", "In-Process Host", "Loopback WebSocket", "cURL / WebSocket"],
 };
 
 function EcosystemSection() {
@@ -459,8 +461,8 @@ function CtaSection({ lang }: { lang: ReturnType<typeof useLanguage> }) {
             <Rocket size={17} aria-hidden="true" />
             {t("landing.cta.primary")}
           </Link>
-          <a className="btn btn-quiet btn-lg" href="#download">
-            <FileDown size={17} aria-hidden="true" />
+          <a className="btn btn-quiet btn-lg" href="#install">
+            <Terminal size={17} aria-hidden="true" />
             {t("landing.cta.secondary")}
           </a>
           <Link className="btn btn-quiet btn-lg" to={`/${lang}/market`}>
