@@ -1,82 +1,91 @@
 # 发布流程（本站仓规范）
 
-> 最后核对：2026-11-12
-> **权威清单以源仓库为准**：`Michael-Lfx/allo` 仓 `docs/agent-store/25-release-runbook.zh.md`（定义了 npm 四包锁步发布、本站 GitHub Release 资产生成、站点上线流程及失败回退机制）。本文档仅声明**本站仓专属执行规范与验收判据**；若两份文档发生冲突，以源仓库规范为准。
+> 最后核对：2026-12-09
+>
+> **本站只做文档与公告，不再分发任何可执行产物。** 2026-12-05 起单文件二进制退役，npm 是唯一分发渠道，四个包（`protocol` / `client` / `runtime-node` / `sdk`）由 `agent-store-sdk` 仓发布。本站的发布动作就是：把文档与版本号改到位、跑通门禁、合并、触发部署。
 
-## 1. 站点仓在发布体系中的四大角色
+## 1. 站点仓在发布体系中的角色
 
-| 角色领域 | 代码/产物落点 | 发布一致性契约要求 |
+| 角色 | 落点 | 一致性契约 |
 |---|---|---|
-| **官网前端**（落地页 / 兼容性矩阵） | `src/pages/`、`src/lib/platform.ts` | 客户端下载直链中的**版本号与二进制资产文件名**严格匹配 |
-| **双语技术文档站** | `content/docs/{zh-CN,en-US}/` | 与源仓库协议 wire 面严格对齐（包含协议指纹、RPC 方法计数、未发布台账） |
-| **市场源静态分发（已退役）** | 不再由本站托管；官方客户端源为 ModelScope 的 `wb-market/<market>/index.json` | `/source/**` 只保留目录页头像，`/source/*/_files.txt` 必须 404（见 §2 第 3 步）；本站门禁仍用 `pnpm run check:market` 守住 `market-source/` 与 `content/market.json` 自洽 |
-| **可执行二进制分发** | GitHub Releases（由 `content/release.json` 的 `repo` 声明） | 分发的二进制产物与 npm 运行时包中的 exe **二进制字节严格同一（SHA256 完全一致）** |
+| **官网前端**（落地页 / 兼容性矩阵） | `src/pages/`、`src/views/` | 页面文案与当前分发方式一致（**不要再出现下载二进制**的描述） |
+| **双语技术文档站** | `content/docs/{zh-CN,en-US}/` | 与 SDK 的 wire 面严格对齐：协议指纹（当前 `fp-23`）、`pack_format`（当前 `5`）、路由拆分计数（当前 `57 / 84`） |
+| **市场目录页** | `content/market.json` + `market-source/` | 只做展示；客户端实际消费 ModelScope 的 `wb-market/<market>/index.json` |
+| **可执行产物分发** | — | **已退役**，本站不产出、不托管、不链接任何二进制 |
 
-- **版本号单一真实源 (Single Source of Truth)**：`content/release.json`。`src/lib/platform.ts` 的下载直链构造与 `scripts/release.mjs` 中的 Git 标签与 Release 资产命名均读取该配置文件。
-- **跨仓版本锁步约束**：该版本号必须与 npm 发布的 `@flowy-agent-store/*` 套件版本保持一致。该不变量由源仓库门禁 `pnpm run check:release-sync` 强制校验（比对本仓 `content/release.json` 及双语 `typescript-sdk.md` 文档）。
+### 版本号
 
-## 2. 站点发布标准化步骤
+- 单一真源：`content/release.json` 的 `version`（当前 `0.1.0-beta.16`）。
+- 必须与 `agent-store-sdk` 的 `packages/protocol/package.json` 同值。
+- 这条不变量**由 SDK 仓的 `bun run check:release-sync` 强制**：它读本站的 `release.json` 与两份 `typescript-sdk.md`，比对版本号与文档化路由拆分。本站没有能力反向检查那个仓，因此本仓不设跨仓门禁。
 
-### 阶段 0：前置条件检查 (Preconditions)
-- 源仓库（`Michael-Lfx/allo`）与本站仓在本地同级检出。
-- 两个仓库均已完成 `pnpm install` 依赖安装。
-- 两个仓库工作树均为 clean 状态（无未提交的脏改动）。
+## 2. 发布步骤
 
-### 阶段 1：双语文档同步与门禁校验
-- 根据源仓库 `25-release-runbook.zh.md` §4 清单更新 `content/docs/`：更新协议指纹、方法计数、新增 RPC 接口与错误码枚举、`changelog` §4 待发布台账、`upgrade` §8 及 `examples-sdk`。
-- **验收判据**：运行 `pnpm run check:docs-sync`，检查结果必须为 `0 drift`。
+### 阶段 0：前置条件
 
-### 阶段 2：版本号更新
-- 将 `content/release.json` 中的 `version` 字段更新为本次发布的 npm 目标版本号。
+- `agent-store-sdk` 已经完成 npm 发布（或至少已确定目标版本号）；
+- 本仓工作树 clean，`pnpm install` 已完成。
 
-### 阶段 3：发布门禁全量检测
-- 执行本仓综合发布门禁脚本：
-  ```bash
-  pnpm run check:release
-  ```
-  门禁覆盖：文档结构同构检测、文档同步测试、市场数据一致性检测、市场打包测试及 TypeScript 全局类型检查。
+### 阶段 1：文档同步
 
-### 阶段 4：GitHub Release 打包与正式发布
-```powershell
-pnpm run release:pack -- --exe C:\workspace\allo\target\release\agent-store.exe --expect-sha256 <SHA256哈希>
-pnpm run release:publish     # 流程：创建草稿 -> 上传资产 -> 体积回读校验 -> 下载回验 -> 转为正式发布（prerelease）
-pnpm run release:status      # 查看发布状态与已上传资产列表
+按 SDK 仓本次变更更新 `content/docs/`：
+
+- 协议指纹 / `pack_format` / 路由拆分计数（三处都在 `typescript-sdk.md` 的表格与 §5.3）；
+- 新增或变更的 RPC 方法、错误码、`StoreItem` / `ExpertConnectorRef` 等类型；
+- `changelog` 的待发布台账与 `upgrade.md` 的升级指引。
+
+**验收**：`pnpm run check:docs-sync` 输出 `0 drift`（中英 10 页结构必须完全对称）。
+
+### 阶段 2：版本号
+
+把 `content/release.json` 的 `version` 改成目标版本。改完去 SDK 仓跑一次 `bun run check:release-sync` —— 那是唯一会验证"站点宣布的版本 == 实际发布版本"的地方。
+
+### 阶段 3：门禁
+
+```bash
+pnpm run check:release
 ```
-- `--exe` 参数必须指向源仓库构建出的可执行文件（**构建时必须启用 `--features static-webui`**，否则生成的二进制文件将缺失内置 WebUI）。
-- `--expect-sha256` 必须填入**源仓库 `web/packages/runtime/vendor/flowy-agent-store.exe` 的哈希值**，即校验发布资产与 npm 运行时内置文件完全一致。
 
-### 阶段 5：站点提交与部署触发
-1. 从 `origin/main` 起分支，提交并开 PR，合并到 `main`（禁止直接提交 `main`）：
-   ```bash
-   git switch -c docs/release-v<版本号> origin/main
-   git commit -am "docs(release): 发布 v<版本号>"
-   git push -u origin docs/release-v<版本号>
-   # 开 PR 并合并；随后 git switch main && git pull --ff-only
-   ```
-2. 取合并后 `main` 的 40 位 sha，**API 触发 EdgeOne Makers 构建**：自 2026-09-17 起，EdgeOne 的 GitHub Webhook 自动触发构建链路失效，且本站项目属性为 `Github` 型（CLI 产物上传通道不可用）。必须调用 EdgeOne Makers API 手动下发构建任务，`RepoCommitHash` 用刚合并的 `main` sha；具体接口规范、请求体结构与实测记录详见 [`deploy-trigger.md`](deploy-trigger.md)。
+覆盖：文档结构同构、文档同步单测、市场一致性、市场打包单测、TypeScript 全量类型检查。
 
-> ⚠️ **发布时序不变式 (Ordering Invariant)**：**必须先完成 Release 资产发布，再合并站点发布 PR**。`content/release.json` 一旦随站点发布生效，官网首页将立即引导用户下载新版本；若 GitHub Release 资产未处于就绪状态，将引发客户端下载 404 故障。
+> 市场门禁需要 `market-source/` 与 `content/market.json` 存在。全新克隆里它们不在，先跑 `pnpm run import:index` / `import:skills-index` / `sync:market`（或 `pnpm run sync`）。
 
-### 阶段 6：生产部署后验收 (Verification)
-1. **SSG 预渲染检验**：直接访问 `/<lang>/docs/typescript-sdk`（中英文），确认服务端已渲染完整 HTML 正文而非客户端空容器。
-2. **构建配额检验**：构建日志中严禁出现 `File count exceeds project limit` 或 `File size limit exceeded`。
-3. **退役资源 404 核验**：验证 `/source/<market>/_files.txt` 及相关旧目录响应 **HTTP 404**（自 doc 30 起市场改由 ModelScope 压缩包托管，历史静态目录不再对外提供服务，这是新版本构建切流成功的关键判据）。
-4. **静态图标寻址**：目录页头像请求返回 HTTP 200，且请求 URL 大小写与磁盘资源完全一致。
-5. **下载链路连通**：官网首页客户端下载按钮可正常下载最新 `v<版本号>` 的 ZIP 压缩包。
+### 阶段 4：提交与合并
 
-### 阶段 7：变更日志归档
-- 在 `changelog` §2 追加正式发布记录（包含版本号、发布日期与特性变更明细）；将此前记录在 §4 的未发布条目移入正式列表。
-- 同步更新 `upgrade.md` §8 对应升级指南。
+```bash
+git switch -c docs/release-v<版本号> origin/main
+git commit -am "docs(release): 发布 v<版本号>"
+git push -u origin docs/release-v<版本号>
+# 开 PR 并合并，然后 git switch main && git pull --ff-only
+```
 
-## 3. 核心硬性约束与避坑指南
+禁止直接提交 `main`。
 
-1. **必须使用 `pnpm run build`**：严禁直接调用 `docusaurus build`。直接调用将跳过 `scripts/copy-market-tree.mjs` 执行，导致编译产物缺少头像资源，线上市场目录页头像全部降级为字母占位符（`pnpm run preview` 默认禁用 SPA 兜底以确保此类遗漏能被立即发现）。
-2. **新增文档必须在 `src/lib/docOrder.ts` 完成注册**：虽然 `src/pages/` 下的页面与 docs 插件目录下的 Markdown 均支持自动化静态构建，但侧边栏渲染顺序表与磁盘文件集合强绑定。`docusaurus.config.ts` 在构建阶段执行严格一致性核验，遗漏注册将直接阻断构建。
-3. **市场树与 `content/market.json` 生成物强绑定**：二者必须通过 `pnpm run sync` 统一生成并成对提交，禁止人工手动篡改。常规版本发布无需重新执行市场同步，仅在发布明确涉及市场树更新时才需同步。
-4. **产物规模配额约束**：EdgeOne Makers 构建平台严格限制**总文件数 ≤ 20,000** 且**单文件体积 ≤ 25 MiB**（无提额渠道）。三个市场源历史完整文件树包含 22,612 个文件且专家市场包含 45.8 MiB 数据集，全量打包必然导致构建因配额超限失败。**当前架构规范**：三个市场源已全量迁移至 ModelScope ZIP 归档存储，本站不再进行整树托管，构建产物仅保留目录页头像。构建完成时需核对 `[copy-market-tree] → build/source (N files…)` 的文件总量。
+### 阶段 5：触发部署
 
-## 4. 已知系统缺口与局限
+取合并后 `main` 的 40 位 sha，**用 EdgeOne Makers API 手动下发构建**（`RepoCommitHash` 用该 sha）。EdgeOne 的 GitHub Webhook 自动触发自 2026-09-17 起失效，项目属性为 `Github` 型，CLI 产物上传通道不可用。接口规范、请求体结构与实测记录见 [`deploy-trigger.md`](deploy-trigger.md)。
 
-- **缺乏自动化 CI 流水线**：`check:release` 校验与线上回归测试仍需人工手动触发；EdgeOne Makers 的 GitHub Webhook 自动构建自 2026-09-17 起处于失效状态，需依赖 API 手动调用（参考 [`deploy-trigger.md`](deploy-trigger.md)）。
-- **静态市场源域名未完全固化**：EdgeOne 临时预览域名附带包含时效的 `eo_token` 签名，不可作为市场源外部长期引用地址（参考 `README.md`）。
-- **跨文件平台清单字面量冗余**：`src/lib/platform.ts` 中的 `RELEASED_PLATFORMS` 与 `scripts/release.mjs` 中的 `PLATFORM = "windows-x86_64"` 为两处独立字面量声明，发布多平台时需人工同步修改维护（跨仓 `check:release-sync` 仅约束版本号与接口计数，未覆盖此字面量）。
+### 阶段 6：部署后验收
+
+1. **SSG 预渲染**：直接访问 `/<lang>/docs/typescript-sdk`，服务端应返回完整 HTML 正文，而非客户端空容器；
+2. **构建配额**：构建日志中不得出现 `File count exceeds project limit` 或 `File size limit exceeded`；
+3. **退役资源 404**：`/source/<market>/_files.txt` 及历史静态目录必须 **HTTP 404**（市场已改由 ModelScope 托管，这是切流成功的关键判据）；
+4. **静态图标寻址**：目录页头像返回 200，且 URL 大小写与磁盘资源一致；
+5. **文案一致性**：落地页不得出现"下载单文件二进制 / 安装包"一类已退役的引导。
+
+### 阶段 7：归档
+
+在 `changelog` §2 追加正式发布记录（版本号、日期、变更明细），把 §4 的未发布条目移入正式列表；同步 `upgrade.md` §8。
+
+## 3. 核心硬性约束
+
+1. **必须用 `pnpm run build`**：直接调 `docusaurus build` 会跳过 `scripts/copy-market-tree.mjs`，产物缺头像，线上目录页全部降级为字母占位符。（`pnpm run preview` 刻意禁用 SPA 兜底，就是为了让这类遗漏立刻暴露。）
+2. **新增文档必须在 `src/lib/docOrder.ts` 注册**：侧边栏顺序表与磁盘文件集合强绑定，`docusaurus.config.ts` 在构建期做严格核验，漏注册直接阻断构建。
+3. **生成物禁止手改**：`market-source/` 与 `content/market.json` 只能由 `pnpm run sync`（或对应 `import:*`）写入，必须成对提交。
+4. **产物规模配额**：EdgeOne 限制**总文件数 ≤ 20,000**、**单文件 ≤ 25 MiB**（无提额渠道）。市场全量文件树曾有 22,612 个文件、专家市场含 45.8 MiB 数据集，整树托管必然超限 —— 这正是市场迁到 ModelScope 的原因。构建完成时核对 `[copy-market-tree] → build/source (N files…)` 的数量。
+
+## 4. 已知缺口
+
+- **没有 CI**：本仓无 GitHub Actions 流水线，`check:release` 与线上回归全靠人工执行；EdgeOne 自动构建也需 API 手动触发。
+- **EdgeOne 预览域名带时效签名**：临时域名附 `eo_token`，不可作为长期外部引用地址。
+- **`src/lib/platform.ts` 是死代码**：其中 `RELEASED_PLATFORMS` / `assetName()` 仍在构造已退役的二进制下载直链，但已无任何页面引用。下次清理时应删除，避免被误认为现行契约。
