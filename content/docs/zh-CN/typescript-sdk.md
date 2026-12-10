@@ -11,6 +11,8 @@ Flowy Agent Store 提供四个分层的官方 TypeScript 软件包，可在 Node
 
 四个包按集成场景组合：只需要类型契约时引入 `protocol`；连接已经运行的外部实例时使用 `client`；由当前进程托管宿主时使用 `runtime-node` 或 `sdk` 的 `launchHarness`。
 
+> **宿主能力边界**：`@flowy-agent-store/runtime-node` 提供资产、市场、连接器、凭据与导出能力。`conversations`、`runs`、`workspaces` 这些子客户端的协议定义保留在 `client` 中，当前宿主未实现这些方法，调用返回 `unsupported_operation`。会话编排与模型调用由上层应用提供。
+
 完整场景应用范例请参阅配套的 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk)。
 
 > **集成前置说明**：本文档面向开发者集成。终端用户通过 npm 安装对应包即可，详见 [快速开始](/zh-CN/docs/quick-start)。

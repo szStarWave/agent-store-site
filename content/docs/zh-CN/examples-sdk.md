@@ -4,6 +4,8 @@
 
 > **分层速查**：`@flowy-agent-store/protocol` 提供类型契约与错误模型；`@flowy-agent-store/client` 提供传输解耦的 `AppServerClient` 与各业务子客户端；`@flowy-agent-store/runtime-node` 是宿主实现；`@flowy-agent-store/sdk` 提供 `launchHarness` 等启动封装。实时事件流使用 `WebSocketTransport`。
 
+> **阅读前提**：资源、市场、连接器与导出相关示例可直接在 `@flowy-agent-store/runtime-node` 上运行。会话、流式事件与团队编排章节演示 `client` 侧的协议调用，需要上层应用实现对应方法，否则返回 `unsupported_operation`。
+
 ## 1. 快速上手：5 行代码拉起与首个对话
 
 | 包名 | 职责与适用场景 | 运行环境 |

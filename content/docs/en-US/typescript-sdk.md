@@ -11,6 +11,8 @@ Flowy Agent Store provides four layered official TypeScript packages supporting 
 
 The packages combine across usage patterns: consume `protocol` for type contracts alone; consume `client` to connect to an already running instance; host the runtime in the current process with `runtime-node` or `sdk`'s `launchHarness`.
 
+> **Host capability boundary**: `@flowy-agent-store/runtime-node` provides assets, marketplaces, connectors, credentials, and export. The protocol definitions for the `conversations`, `runs`, and `workspaces` subclients stay in `client`, but the host does not implement those methods and calls return `unsupported_operation`. Conversation orchestration and model calls belong to the application above.
+
 For comprehensive end-to-end integration examples, refer to the companion [TypeScript SDK cookbook](/en-US/docs/examples-sdk).
 
 > **Integration Notice**: This document targets developers. End users install the npm package they need, as described in the [Quick start](/en-US/docs/quick-start).

@@ -4,6 +4,8 @@ This document serves as the practical companion cookbook for the [TypeScript SDK
 
 > **Architecture quick reference**: `@flowy-agent-store/protocol` provides type contracts and error models; `@flowy-agent-store/client` provides the transport-decoupled `AppServerClient` and domain subclients; `@flowy-agent-store/runtime-node` is the host implementation; `@flowy-agent-store/sdk` provides `launchHarness` and launch helpers. Streaming events use `WebSocketTransport`.
 
+> **Before you start**: the asset, marketplace, connector, and export examples run directly against `@flowy-agent-store/runtime-node`. The conversation, streaming, and team-orchestration chapters show protocol calls on the `client` side; they require an application that implements those methods, otherwise the call returns `unsupported_operation`.
+
 ## 1. Quick start: launch and first conversation in 5 lines
 
 | Package | Architectural role and scope | Runtime environment |

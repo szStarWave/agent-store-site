@@ -152,153 +152,59 @@ Credentials follow the principle of least privilege, and plaintext only exists i
 
 ---
 
-## 3. Agent Runtime & Orchestration Model
+## 3. Scope and Asset Export
 
-### 3.1 Single Agent Execution Lifecycle
+### 3.1 Scope
 
-Individual Agent execution within a session is governed by a deterministic state machine spanning context assembly, model inference, tool execution, and event dispatch:
+This SDK covers the asset layer and the connector layer. It does not include model inference, conversation orchestration, or Run scheduling:
 
-```text
-[ User Submits Prompt ]
-         │
-         ▼
-┌─────────────────┐
-│ ContextAssembly │ ◄── Assembles: System Prompt + Agent Preset + Bound Skills/Connectors + History
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│ ModelInference  │ ◄── Streams LLM output, parsing thoughts and Tool Calls
-└────────┬────────┘
-         │
-    ┌────┴───────────────────────────┐
-    ▼                                ▼
-[ Output Text Token ]          [ Trigger Tool Call ]
-    │                                │
-    │                                ▼
-    │                     ┌────────────────────┐
-    │                     │ PermissionBarrier  │ ◄── Validates tool permissions & sandbox path
-    │                     └──────────┬─────────┘
-    │                                │ (Pass)
-    │                                ▼
-    │                     ┌────────────────────┐
-    │                     │ ToolExecutionHost  │ ◄── Local async execution / MCP dispatch
-    │                     └──────────┬─────────┘
-    │                                │
-    │                                ▼
-    │                     [ Append Tool Result ] ───────┐
-    │                                                   │
-    └───────────────────────────────────────────────────┘
-         │
-         ▼ (No further tool calls)
-┌─────────────────┐
-│ RunCompleted    │ ──► Writes terminal event, persists Artifacts, notifies client
-└─────────────────┘
-```
+| Capability | Provided by this SDK |
+| --- | --- |
+| Asset ingestion, snapshot registration, installation | Yes |
+| Local-directory and remote-index marketplace sources | Yes |
+| Connector registration, OAuth, tool and resource proxying | Yes |
+| Credential custody and encrypted storage | Yes |
+| Expert and team export | Yes |
+| Model calls, conversation history, token streaming | No, implemented by the application above |
 
-### 3.2 Agent Team (V1) Planned DAG Orchestration
+Applications reach host capabilities through the same App Server methods. The protocol constrains methods and data shapes; it does not prescribe how a caller organises conversations or execution flow.
 
-For complex, multi-step objectives, Flowy Agent Store provides a **Planned DAG** orchestration engine driven by fixed member rosters and dynamic Leader planning contexts:
+### 3.2 Expert and team export
 
-```text
-[ Complex User Objective ]
-         │
-         ▼
-┌────────────────────────────────────────┐
-│ Leader Planning Phase (Planning Context)│ ◄── Dynamically derived context; no standalone chat
-└──────────────────┬─────────────────────┘
-                   │
-                   ▼ Generates Planned DAG
-      ┌─────────────────────────┐
-      │  Step 1: Ingest Data    │ ─── (Agent A: Scraper Expert)
-      └────────────┬────────────┘
-                   │
-         ┌─────────┴─────────┐
-         ▼                   ▼ (Parallel Concurrency)
-┌─────────────────┐ ┌─────────────────┐
-│ Step 2: Analysis│ │ Step 3: Modeling│ ─── (Agent B: Analyst / Agent C: Financial Expert)
-└────────┬────────┘ └────────┬────────┘
-         └─────────┬─────────┘
-                   ▼ (Dependency Aggregation)
-┌────────────────────────────────────────┐
-│ Leader Evaluation & Replan Node        │ ◄── Assesses artifact quality & branch viability
-└──────────────────┬─────────────────────┘
-                   ├───────────────────────┐ (Outputs fail criteria)
-                   ▼ (Evaluation passed)    ▼
-┌──────────────────────────────────┐ ┌──────────────────────────────────┐
-│ Step 4: Final Synthesis (Agent D)│ │ Dynamic Re-planning Protocol     │
-└──────────────────┬───────────────┘ └─────────────────┬────────────────┘
-                   │                                   │ Mutates remaining DAG branches
-                   ▼                                   └───────────────► Reschedules
-[ Terminal State: Succeeded ]
-```
+Export produces an `ExpertPack` in `pack_format 5`, carrying the expert or team metadata, member personas, and the skills and connector entries it references:
 
-- **Leader Planning Role Isolation**: The Leader focuses solely on goal decomposition and graph topology management. It maintains no independent chat history, and its planning prompt is synthesized dynamically, partitioned from member private instructions;
-- **Granular Concurrency & Step Retries**: Independent topological steps (such as Step 2 and Step 3 above) execute in parallel; isolated step failures invoke localized retry policies rather than failing the entire graph;
-- **Dynamic Re-planning**: If intermediate steps reveal missing data or conflicting assumptions, evaluation nodes trigger the Replan protocol, allowing the Leader to adjust downstream branches while preserving completed artifacts;
-- **Human-in-the-Loop Interventions**: Critical decision gates pause graph progression and transition to an awaiting-decision state, accepting external resolutions via [`client.runs.answerDecision`](/en-US/docs/typescript-sdk) (wire protocol `run/answer`).
+- `exportAgent` and `exportTeam` export from an installed snapshot into a target directory;
+- `materializePack` writes an in-memory `ExpertPack` to a directory tree;
+- `replaceExisting` writes a complete staging directory next to the target and swaps it in; the target must be empty or a previous export directory;
+- `syncToMarketVersion` resolves an installed entry by `marketplaceId` and `entryName` and updates it first when it is behind.
 
-| Architectural Dimension | Single Agent Session | Agent Team (V1) DAG Orchestration | Core Design Constraints |
-| --- | --- | --- | --- |
-| Planning Pattern | Single-turn or multi-turn reactive Prompt response | Plan-first (Planned DAG), execute, dynamic re-planning | Unplanned out-of-order execution is prohibited; nodes must be defined before execution |
-| Context Isolation | Entire conversation window stacked within one Session | Step contexts isolated in slices; members exchange explicit artifacts | Member private instructions are hermetically partitioned to avoid prompt contamination |
-| Concurrency Model | Serial execution (single model reasoning stream) | Native parallel scheduling of topologically independent nodes | State synchronization enforced by DAG dependency barriers to eliminate race conditions |
-| Intervention Mechanism | User submits plain text prompt in the next turn | Structured question answering (`run/answer`) with pause & resume | External answers are recorded as deterministic immutable inputs in the event log |
-
+Skill files are fetched on demand: `pack.skills` holds metadata references only, and the bytes are read through `skill/files` and `skill/file`.
 ---
 
-## 4. Event-Driven Architecture & State Projections
+## 4. State and Consistency
 
-### 4.1 Append-Only Event Log (Single Source of Truth)
+### 4.1 State file and snapshots
 
-The architecture is built fundamentally around **CQRS (Command Query Responsibility Segregation)** and **Event Sourcing**:
+Host state falls into three classes with disjoint write boundaries:
 
-- **Event Log as Single Source of Truth**: Every action during execution (state transitions, streaming tokens, tool dispatch, tool responses, file mutations, errors) is recorded as an immutable event appended to the local SQLite log;
-- **State Views as Derived Projections**: Session lists, Run progress, DAG node status, and generated file catalogs are read-only projections derived from the underlying event log;
-- **Deterministic Historical Replay**: Any historical Run can be reproduced identically by replaying its event stream from sequence zero, recreating the exact reasoning process.
+- Registration: `runtime-state.json` holds snapshots, install records, and connector entries, rewritten as a whole;
+- Content: `store/snapshots/<snapshot_id>/` holds asset bytes, read-only after writing, matching the registered version;
+- Credentials: `secrets.json` holds ciphertext and `secret.key` holds the key, in separate files.
 
-| Event Category | Representative Event Type | Core Payload Fields | Derived Projection Target |
-| --- | --- | --- | --- |
-| Lifecycle Events | `run/created`, `run/completed`, `run/failed` | `run_id`, `status`, `timestamp`, `error_code` | Run terminal state, duration metrics, quota accounting |
-| Orchestration Events | `team/dag_planned`, `team/step_started`, `team/replan` | `nodes`, `dependencies`, `step_id`, `diff` | DAG topology canvas, step progress percentage, active node highlights |
-| Inference Events | `message/delta`, `reasoning/delta` | `message_id`, `role`, `content`, `delta` | Frontend typewriter stream, collapsible chain-of-thought panel |
-| Tool Events | `tool/called`, `tool/completed`, `tool/failed` | `call_id`, `tool_name`, `arguments`, `output` | Tool inspection drawer, external system sync status, audit logs |
+One data directory is written by one host instance. The host uses its bound port as the instance boundary and provides no cross-process write lock.
 
-### 4.2 Streaming & Resilient Catch-Up Mechanism
+### 4.2 Atomicity of install and update
 
-To maintain resilience across network drops, page refreshes, or client restarts, the event stream utilizes monotonic sequences and cursor resume:
-
-```json
-{
-  "sequence": 1042,
-  "run_id": "run_01j7x8a9bcdef0123456789abc",
-  "event_type": "team/step_completed",
-  "timestamp": 1774780800000,
-  "payload": {
-    "step_id": "step_extract_data",
-    "status": "succeeded",
-    "artifact_id": "art_01j7x8b0123456789abcdef012"
-  }
-}
-```
-
-- **Monotonically Increasing `sequence`**: All events within a Run receive a continuous, sequential index, enabling clients to immediately detect dropped packets;
-- **Cursor Replay**: When reconnecting, clients send a parameterized subscription request (e.g. `run/events?after=1041`); the server streams only missed events, avoiding heavy full-database re-queries;
-- **Full State Backfill**: If a client has been disconnected beyond the memory buffer window, the protocol gracefully falls back to full state projection retrieval, ensuring frontend-backend synchronization.
-
+- A downloaded package is verified against `sha256` before it is unpacked into the marketplace cache and swapped into place;
+- Shared payloads are read on demand: the zip directory is parsed first, then only the requested member is extracted;
+- Updates carry version guard fields; a mismatch returns `conflict` instead of overwriting silently;
+- A failed install writes no registration and leaves no partial snapshot directory.
 ---
 
-## 5. Core Design Principles & Engineering Constraints
+## 5. Core Design Principles and Engineering Constraints
 
-Every system extension and feature iteration must satisfy these five foundational principles:
-
-1. **Local-First & Data Sovereignty**  
-   User business contexts, codebases, conversation histories, and private model credentials remain strictly within the local workspace. Unauthorized cloud telemetry or background data transmission is strictly forbidden.
-2. **Contract Verification Before Orchestration**  
-   Before any Agent or tool participates in multi-agent team workflows, it must first pass isolated input/output contract verification and sandbox checks in single-agent mode. Capabilities failing local environment probes are never marked runnable.
-3. **Fail-Fast & Deterministic Replay**  
-   Underlying exceptions and tool errors must surface explicitly with typed error codes and contextual parameters; silent catch-alls and speculative guessing are prohibited. System state must always be 100% reproducible from the event log.
-4. **Least Privilege & Zero-Visibility Secrets**  
-   Tool invocations and MCP operations receive only the minimum file and network permissions necessary for the current task. Sensitive credentials are sanitized before traversing the protocol or rendering layers, eliminating plaintext leakage.
-5. **Immutable Snapshots & Hermetic Environments**  
-   Marketplace assets and dependencies are version-pinned using SHA-256 digests. Running tasks are hermetically locked to snapshot directories, insulating executions from upstream or local package changes. System upgrades follow standardized migration procedures detailed in [Upgrade & Migration Guide](/en-US/docs/upgrade).
+1. Local-first: state, assets, and credentials live in the local data directory; the host sends no telemetry.
+2. Content addressing: assets are located by SHA-256 and snapshot version; a version change produces a new snapshot rather than an in-place edit.
+3. Explicit failure: errors carry stable codes the caller can branch on; nothing is swallowed or guessed.
+4. Least privilege: credentials are decrypted only at the point of use, and interfaces return key names and configuration state only.
+5. Clear boundaries: the SDK provides asset and connector capabilities; conversations and model calls belong to the application above, and the two sides meet over the protocol.
