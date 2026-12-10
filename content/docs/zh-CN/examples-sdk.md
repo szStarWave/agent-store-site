@@ -138,6 +138,8 @@ if (invocation.is_error) {
 }
 ```
 
+超时可以在两处设置：注册时用 `request_timeout_ms` 指定该连接器的默认值，单次调用再用 `timeout_ms` 覆盖。失败返回稳定错误码，`timeout` 表示超时，`connector_unreachable` 表示连接不上，`authorization_required` 表示需要重新授权，`unsupported_operation` 表示服务端没有实现该能力。
+
 ### 2.4 连接器用户凭据表单与私有服务注册
 
 > `credential/get|set`、`get`、`call` 均只接受 `mcp_server_id`（UUID），不接受服务名：先按 name 从 `connectors.list()` 取得 `.id`，再将其传给上述三个方法。为聚焦凭据面本身，下方片段省略该解析步骤。
@@ -202,6 +204,8 @@ console.log(`连接器运行状态: ${health.status}`);
 // 5. 任务结束后可安全吊销凭据
 // await client.connectors.logout(connectorId);
 ```
+
+授权结果整份写入加密凭据库：access token、refresh token、过期时间、token 端点与 client_id。距过期 60 秒以内再次使用时，先用 refresh token 换新，调用方无感；刷新失败则不发送 `Authorization` 头，调用返回 `authorization_required`，由调用方重新发起授权。动态注册的 client_id 随连接器保存，第二次授权复用同一个客户端。
 
 ### 2.6 市场源动态管理
 
@@ -389,6 +393,29 @@ try {
 | 连接器标题必须优先读取 `display_name`，禁止直接渲染 `name` | `name` 为运行时标识（如 `fenbi_mcp`），同时作为工具命名空间 `connector__<name>__<tool>` 的前缀段；直接上屏将导致内部系统标识泄露给终端用户。 |
 | 禁止假设展示字段必然存在 | 市场源仅部分声明多语言元数据（例如技能市场 268 项条目中仅 15 项声明中文名称）；`display_*` 缺席属于标准契约，回退至 `name` 为规范流程而非异常分支。 |
 | 禁止将顶层单语 `description` 假定为指定语种的展示文案 | 连接器索引行的顶层 `description` 语种未做规范化约束（当前 283 项中 210 项为英文）；确定性多语言展示文案必须严格提取自 `display_description`。 |
+
+### 2.10 资源、提示词与连接器注销
+
+连接器除工具外还可能暴露资源与提示词。这几个方法与 `connector/remove` 只存在于协议面，通过传输层直接调用：
+
+```ts
+const tools = await harness.transport.request("mcp/tools", { connector_id: "docs" });
+const resources = await harness.transport.request("mcp/resources", { connector_id: "docs" });
+const read = await harness.transport.request("mcp/resource-read", {
+  connector_id: "docs",
+  uri: "docs://intro",
+});
+const prompts = await harness.transport.request("mcp/prompts", { connector_id: "docs" });
+const prompt = await harness.transport.request("mcp/prompt-get", {
+  connector_id: "docs",
+  name: "review",
+});
+
+// 注销连接器：删除注册与其存储的凭据
+await harness.transport.request("connector/remove", { connector_id: "docs" });
+```
+
+服务端没有实现资源或提示词时返回 `unsupported_operation`。每个方法都接受 `timeout_ms` 覆盖默认超时。
 
 ## 3. 进阶编排与资产物化导出
 

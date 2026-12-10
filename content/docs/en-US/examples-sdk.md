@@ -140,6 +140,8 @@ if (invocation.is_error) {
 }
 ```
 
+Timeouts are set in two places: `request_timeout_ms` at registration supplies the connector default, and a per-call `timeout_ms` overrides it. Failures carry stable codes: `timeout` for a timeout, `connector_unreachable` when the server cannot be reached, `authorization_required` when the caller must authorise again, and `unsupported_operation` when the server does not implement the capability.
+
 ### 2.4 Connector credential forms and private service registration
 
 > `credential/get|set`, `get` and `call` accept only the `mcp_server_id` (UUID), never the server name: resolve `.id` from `connectors.list()` by name, then pass it to all three. To keep the credential surface in focus, the snippets below omit that step.
@@ -204,6 +206,8 @@ console.log(`Connector status: ${health.status}`);
 // 5. Revoke credentials upon task completion
 // await client.connectors.logout(connectorId);
 ```
+
+The whole grant is written to the encrypted credential store: access token, refresh token, expiry, token endpoint, and client_id. When a token is within 60 seconds of expiry, the refresh token is exchanged first and the caller sees nothing; if refreshing fails no `Authorization` header is sent, the call returns `authorization_required`, and the caller starts the flow again. The dynamically registered client_id is saved with the connector, so a second authorisation reuses the same client.
 
 ### 2.6 Dynamic marketplace source management
 
@@ -398,6 +402,29 @@ Display field consumption and boundary contract:
 | Connector titles must read from `display_name`; do not render `name` directly | `name` is the runtime identifier (e.g. `fenbi_mcp`) and forms a segment of tool namespaces (`connector__<name>__<tool>`); rendering it directly leaks internal identifiers to end users. |
 | Do not assume display fields are always present | Market records frequently omit localized fields (only 15 of 268 skill entries declare a Chinese name); absent `display_*` fields conform to the protocol contract, and falling back to `name` is standard flow rather than an error branch. |
 | Do not assume the top-level single-language `description` matches the active UI locale | Connector index rows carry unconstrained locales in top-level `description` (210 of 283 rows are English); deterministic localized descriptions must be read exclusively from `display_description`. |
+
+### 2.10 Resources, prompts, and connector removal
+
+Beyond tools, a connector may expose resources and prompts. These methods, and `connector/remove`, exist only on the protocol surface and are called through the transport:
+
+```ts
+const tools = await harness.transport.request("mcp/tools", { connector_id: "docs" });
+const resources = await harness.transport.request("mcp/resources", { connector_id: "docs" });
+const read = await harness.transport.request("mcp/resource-read", {
+  connector_id: "docs",
+  uri: "docs://intro",
+});
+const prompts = await harness.transport.request("mcp/prompts", { connector_id: "docs" });
+const prompt = await harness.transport.request("mcp/prompt-get", {
+  connector_id: "docs",
+  name: "review",
+});
+
+// Removing a connector drops its registration and its stored credentials
+await harness.transport.request("connector/remove", { connector_id: "docs" });
+```
+
+A server that implements no resources or prompts answers `unsupported_operation`. Every method accepts `timeout_ms` to override the default timeout.
 
 ## 3. Advanced workflows and pack materialization
 

@@ -843,6 +843,19 @@ export interface ExpertConnectorRef {
 3. **`connectors[].icon` 作用域可达性边界 (Reachability Boundary)**：该字段仅在连接器本身具备独立图标声明时存在（在当前市场规范下特指独立连接器条目）。对于在专家团配置（Team Package）中由 `mcpServers` 声明的连接器，因其缺乏独立的图标物理源，`icon` 字段**恒定缺省**。宿主不会将团队包级图标广播至内部连接器，以避免同一视觉资产产生二义性语义所有权；调用方必须将字段缺省视为合法常规状态并回落至默认占位图标。
 4. **字段缺省与空值语义区分 (Field Absence vs null)**：键缺省表示“当前条目未配置图标”，用于与协议版本特性缺省明确区分；`pack_format < 4` 格式的历史导出包中恒不包含上述键。历史安装生成的持久化快照不会自动执行数据回填，必须调用 `store.updateEntry` 刷新或重新安装条目以生成包含图标引用的最新快照。
 
+
+以下方法同样可用，补充在子客户端之外：
+
+| 方法 | 作用 |
+| --- | --- |
+| `store.avatarUrl(item)` | 把条目的图标字段解析为可直接渲染的 URL，无图标时返回 `null` |
+| `skills.readFileWithType(skillId, path)` | 读取技能内文件，返回带 MIME 类型与编码的结果 |
+| `marketplaces.setAutoUpdate(id, enabled)` | 切换市场源的自动更新 |
+| `marketplaces.importEntry(id, entryName)` | 把市场条目直接导入为本地快照，不经过安装流程 |
+| `runImport(input)` | 从目录或归档执行一次导入，返回导入报告 |
+| `models.list()` | 本宿主固定返回空数组，模型注册属于上层应用 |
+| `listImports()` / `getImport(snapshotId)` | 列出已导入的快照，或读取单次导入的详情 |
+| `getInstallStatus(...)` | 读取一次安装的进度与结果 |
 ### 3.4 安装后直接读取资源（`store.resources`）
 
 `exportAgent` / `exportTeam` 的用途是**把资产搬走**（重新拉取字节并写入目标目录）。如果调用方自带 agent、只在本机消费，用资源清单原地读取即可，不产生第二份副本：
@@ -954,6 +967,8 @@ export interface HostHandle {
 }
 ```
 
+
+`@flowy-agent-store/sdk` 另外导出 `MemoryTransport`，供上层在进程内直接接管方法分发；它与 `startHost({ transport: "memory" })` 使用同一套透传语义。传输层可选 `WebSocketTransport`、`HttpTransport` 与 `MemoryTransport` 三种。
 ### 4.3 数据目录与传输选择
 
 宿主有两种传输方式，选择取决于使用场景：

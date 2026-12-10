@@ -844,6 +844,19 @@ Consumption contract and boundary guarantees:
 3. **Reachability scope boundary for `connectors[].icon`**: This field is present only when the connector itself declares an independent icon (under current market schemas, single-connector entries). Connectors declared within a team package via `mcpServers` lack an independent icon physical source, and their `icon` field is **permanently absent**. The host does not broadcast team-level package icons to internal connectors to prevent ambiguous visual asset ownership; consumers must handle absence as expected behavior and fall back to default placeholders.
 4. **Distinction between field absence and null values (Field Absence vs null)**: An absent key indicates "no icon configured for this entry", maintaining clear distinction from format-level feature omission; export packages with `pack_format < 4` never contain these keys. Historical installed snapshots are not retroactively populated; callers must execute `store.updateEntry` or reinstall the entry to generate updated snapshots containing icon references.
 
+
+These methods are available as well, outside the subclients above:
+
+| Method | Purpose |
+| --- | --- |
+| `store.avatarUrl(item)` | Resolves an entry's icon fields into a renderable URL; `null` when there is none |
+| `skills.readFileWithType(skillId, path)` | Reads a file inside a skill and returns its MIME type and encoding |
+| `marketplaces.setAutoUpdate(id, enabled)` | Toggles automatic refresh for a marketplace |
+| `marketplaces.importEntry(id, entryName)` | Imports a marketplace entry into a local snapshot without installing it |
+| `runImport(input)` | Runs one import from a directory or archive and returns the report |
+| `models.list()` | Always empty in this host: model registration belongs to the application |
+| `listImports()` / `getImport(snapshotId)` | List imported snapshots, or read one import's detail |
+| `getInstallStatus(...)` | Read the progress and result of one install |
 ### 3.4 Reading installed resources in place (`store.resources`)
 
 `exportAgent` / `exportTeam` exist to **move assets elsewhere** (they re-fetch bytes and write them into a target directory). A caller that runs its own agent and consumes assets on the same machine can read them in place instead, with no second copy:
@@ -955,6 +968,8 @@ export interface HostHandle {
 }
 ```
 
+
+`@flowy-agent-store/sdk` also exports `MemoryTransport`, which lets a caller take over method dispatch in process; it shares the same pass-through semantics as `startHost({ transport: "memory" })`. Three transports are available: `WebSocketTransport`, `HttpTransport`, and `MemoryTransport`.
 ### 4.3 Data directories and transport choice
 
 The host offers two transports, chosen by use case:
