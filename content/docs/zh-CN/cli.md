@@ -13,8 +13,8 @@ npx @flowy-agent-store/runtime-node --host 127.0.0.1 --port 8787 --data-dir .age
 | `--host <ip>` | 绑定地址 | `127.0.0.1` |
 | `--port <n>` | 监听端口；`0` 表示由系统分配 | `8787` |
 | `--data-dir <dir>` | 数据目录 | 配置文件或 `.agent-store` |
-| `--config <file>` | 配置文件路径 | `<data-dir>/config.toml` |
-| `--mcp-servers <file>` | 连接器声明文件 | `[mcp] file` 或 `<data-dir>/mcp.json` |
+| `--config <file>` | 配置文件路径 | 数据目录旁的 `config.toml`，否则配置目录下的同名文件 |
+| `--mcp-servers <file>` | 连接器声明文件 | `[mcp] file` 或与 `config.toml` 同目录的 `mcp.json` |
 
 连接器声明文件是 JSON 对象，键为连接器 id，值为连接器配置：
 

@@ -79,7 +79,7 @@ MCP connectors are managed by a pool that supports stdio, Streamable HTTP, and S
 
 Authorising a remote connector reads the protected resource metadata (RFC 9728) to locate the authorisation server, reads that server's metadata, registers a public client when no `client_id` exists (RFC 7591), runs the authorisation code flow with PKCE (S256), and sends the `resource` parameter (RFC 8707). The token, refresh token, and expiry are written to the credential store and refreshed before expiry; when refreshing fails the call returns `authorization_required` and the caller starts the flow again.
 
-Startup configuration comes from `config.toml` and `mcp.json` in the data directory. The first declares host settings, the connector declaration path, and marketplace sources; the second declares each connector transport and credential fields by id. Explicit arguments outrank the files, and the files outrank defaults, with every effective value carrying a source marker.
+Startup configuration comes from `config.toml` and `mcp.json` in the user config directory; the data directory holds state and cache only. The first declares host settings, the connector declaration path, and marketplace sources; the second declares each connector transport and credential fields by id. Explicit arguments outrank the files, and the files outrank defaults, with every effective value carrying a source marker.
 
 ### 2.2 App Server Protocol Layer
 

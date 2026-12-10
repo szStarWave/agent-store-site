@@ -1,22 +1,38 @@
 # 配置项参考
 
-宿主的配置来自三处：数据目录下的 `config.toml`、`mcp.json`，以及启动时传入的显式参数。优先级为显式参数高于 `config.toml`，`config.toml` 高于默认值。两个文件都可选，缺失时按默认值启动。
+配置与数据分开存放。`config.toml` 与 `mcp.json` 属于用户配置，默认位于用户配置目录；数据目录只放快照、市场缓存、状态文件与凭据，可以随时删除重建。启动参数、配置文件、默认值三层的优先级是显式参数高于配置文件，配置文件高于默认值。
+
+配置目录的平台默认值：
+
+| 平台 | 路径 |
+| --- | --- |
+| Windows | `%APPDATA%\flowy-agent-store` |
+| macOS | `~/Library/Application Support/flowy-agent-store` |
+| Linux | `$XDG_CONFIG_HOME/flowy-agent-store`，未设置时 `~/.config/flowy-agent-store` |
+
+环境变量 `FLOWY_AGENT_STORE_CONFIG_DIR` 可覆盖该目录，容器部署通常指向挂载点。
 
 ---
 
 ## 1. `config.toml`
 
-默认路径为 `<data-dir>/config.toml`，可用命令行 `--config <file>` 或 `HostOptions.configPath` 指定其它位置。文件里只有宿主实际使用的三张表：`[host]`、`[mcp]`、`[[market]]`。
+查找顺序：
+
+1. `--config <file>` 或 `HostOptions.configPath` 指定的路径；
+2. 数据目录旁的 `config.toml`（单目录部署，配置与数据放在一起）；
+3. 配置目录下的 `config.toml`。
+
+文件里只有宿主实际使用的三张表：`[host]`、`[mcp]`、`[[market]]`。
 
 ```toml
 [host]
-data_dir = ".agent-store"   # 相对本文件所在目录
-transport = "ws"            # memory | ws
+data_dir = "/var/lib/flowy-agent-store"   # 相对路径按本文件所在目录解析
+transport = "ws"                          # memory | ws
 host = "127.0.0.1"
 port = 8787
 
 [mcp]
-file = "mcp.json"           # 相对数据目录
+file = "mcp.json"                         # 相对本文件所在目录
 
 [[market]]
 name = "flowy-market"
@@ -37,11 +53,11 @@ source = "https://example.com/wb-market/connectors/index.json"
 
 | 键 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `file` | 字符串 | `mcp.json` | 连接器声明文件，相对路径按数据目录解析 |
+| `file` | 字符串 | `mcp.json` | 连接器声明文件，相对路径按配置文件所在目录解析 |
 
 ### `[[market]]`
 
-可以有多条，启动时按 `name` 幂等登记，已在库中的跳过。
+可以有多条，启动时按 `name` 幂等登记，已在库中的跳过。`source` 的相对路径按配置文件所在目录解析。
 
 | 键 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
@@ -54,7 +70,7 @@ source = "https://example.com/wb-market/connectors/index.json"
 
 ## 2. `mcp.json`
 
-默认路径为 `<data-dir>/mcp.json`，也可由 `[mcp] file` 或 `--mcp-servers` 指向别处。启动时读取并注册为连接器，之后仍可用 `connector/register` 追加。
+默认与 `config.toml` 同目录，也可由 `[mcp] file` 或 `--mcp-servers` 指向别处。启动时读取并注册为连接器，之后仍可用 `connector/register` 追加。
 
 两种形状都接受：
 
@@ -83,7 +99,7 @@ source = "https://example.com/wb-market/connectors/index.json"
 | `config` | `config.toml` 中声明 |
 | `default` | 两者都没有 |
 
-`--config` 或 `HostOptions.configPath` 点名的文件必须存在，缺失直接报错；默认路径的 `config.toml` 缺失不算错误。
+`--config` 或 `HostOptions.configPath` 点名的文件必须存在，缺失直接报错；查找顺序里另外两处的文件缺失不算错误。
 
 ---
 
@@ -106,17 +122,21 @@ source = "https://example.com/wb-market/connectors/index.json"
 | `--host` | 配置文件或 `127.0.0.1` | 绑定地址 |
 | `--port` | 配置文件或 `8787` | 监听端口 |
 | `--data-dir` | 配置文件或 `.agent-store` | 数据目录 |
-| `--config` | `<data-dir>/config.toml` | 配置文件路径 |
-| `--mcp-servers` | `[mcp] file` 或 `<data-dir>/mcp.json` | 连接器声明文件 |
+| `--config` | 数据目录旁的 `config.toml`，否则配置目录下的同名文件 | 配置文件路径 |
+| `--mcp-servers` | `[mcp] file` 或与 `config.toml` 同目录的 `mcp.json` | 连接器声明文件 |
 
 ---
 
-## 6. 数据目录
+## 6. 目录布局
+
+配置目录存放用户配置，数据目录存放状态与缓存：
 
 ```text
-<data-dir>/
+<configDir>/                  # Windows: %APPDATA%\flowy-agent-store
 ├── config.toml               # 宿主配置
-├── mcp.json                  # 连接器声明
+└── mcp.json                  # 连接器声明
+
+<data-dir>/                   # 可删除重建
 ├── runtime-state.json        # 快照、安装记录与连接器登记
 ├── store/snapshots/<id>/     # 不可变资产快照
 ├── markets/<id>/             # 市场源缓存与已解包条目
@@ -128,19 +148,18 @@ source = "https://example.com/wb-market/connectors/index.json"
 
 ## 7. 环境变量与边界
 
-宿主自身不读取环境变量开关。stdio 连接器继承父进程环境，并叠加凭据库中的键值。模型供应商、记忆蒸馏、工具域裁剪与连接器代理策略属于上层应用，出现对应配置表时只记录 warning。
-
+宿主不读取其它环境变量开关。stdio 连接器继承父进程环境，并叠加凭据库中的键值。模型供应商、记忆蒸馏、工具域裁剪与连接器代理策略属于上层应用，出现对应配置表时只记录 warning。
 
 ---
 
 ## 8. 完整示例
 
-下面这份配置可以直接使用：数据目录里放 config.toml 与 mcp.json，然后启动。
+下面这份配置可以直接使用：`config.toml` 与 `mcp.json` 放在同一个配置目录，数据目录由 `[host] data_dir` 指定。
 
-``toml
-# <data-dir>/config.toml
+```toml
+# <configDir>/config.toml
 [host]
-data_dir = "."            # 相对本文件所在目录
+data_dir = "C:/data/flowy-agent-store"   # 相对路径按本文件所在目录解析
 transport = "ws"
 host = "127.0.0.1"
 port = 8787
@@ -152,16 +171,16 @@ file = "mcp.json"
 [[market]]
 name = "local-dev"
 source_kind = "directory"
-source = "../market"
+source = "./market"
 
 # 远端索引，刷新只拉 index.json
 [[market]]
 name = "flowy-market"
 source_kind = "url"
 source = "https://www.modelscope.cn/models/me9rez/flowy-marketplace/resolve/master/wb-market/connectors/index.json"
-``
+```
 
-``json
+```json
 {
   "mcpServers": {
     "docs": {
@@ -184,10 +203,10 @@ source = "https://www.modelscope.cn/models/me9rez/flowy-marketplace/resolve/mast
     }
   }
 }
-``
+```
 
-``bash
-flowy-agent-store-node --data-dir ./data
-``
+```bash
+flowy-agent-store-node --data-dir /var/lib/flowy-agent-store
+```
 
-凭据不写在文件里：DOCS_TOKEN 通过 connector/credential/set 写入加密库，调用时按 credential_headers 模板拼进请求头。stdio 连接器的凭据以环境变量注入，同名时覆盖文件里的 nv 字面量。
+凭据不写在文件里：`DOCS_TOKEN` 通过 `connector/credential/set` 写入加密库，调用时按 `credential_headers` 模板拼进请求头。stdio 连接器的凭据以环境变量注入，同名时覆盖文件里的 `env` 字面量。

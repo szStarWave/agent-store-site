@@ -13,8 +13,8 @@ npx @flowy-agent-store/runtime-node --host 127.0.0.1 --port 8787 --data-dir .age
 | `--host <ip>` | Bind address | `127.0.0.1` |
 | `--port <n>` | Listening port; `0` lets the system assign one | `8787` |
 | `--data-dir <dir>` | Data directory | config file or `.agent-store` |
-| `--config <file>` | Config file path | `<data-dir>/config.toml` |
-| `--mcp-servers <file>` | Connector declaration file | `[mcp] file` or `<data-dir>/mcp.json` |
+| `--config <file>` | Config file path | `config.toml` beside the data directory, else the one in the config directory |
+| `--mcp-servers <file>` | Connector declaration file | `[mcp] file`, or `mcp.json` beside `config.toml` |
 
 The declaration file is a JSON object keyed by connector id:
 

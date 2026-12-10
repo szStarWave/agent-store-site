@@ -1,22 +1,38 @@
 # Configuration reference
 
-The host is configured in three places: `config.toml` and `mcp.json` in the data directory, plus explicit arguments at startup. Precedence is explicit argument over `config.toml`, and `config.toml` over defaults. Both files are optional; without them the host starts on defaults.
+Configuration and data are kept apart. `config.toml` and `mcp.json` are user configuration and live in the user config directory by default; the data directory holds snapshots, the marketplace cache, the state file, and credentials, and can be deleted and rebuilt at any time. Across startup arguments, the config file, and defaults, precedence is explicit argument over file, and file over default.
+
+The platform default for the config directory:
+
+| Platform | Path |
+| --- | --- |
+| Windows | `%APPDATA%\flowy-agent-store` |
+| macOS | `~/Library/Application Support/flowy-agent-store` |
+| Linux | `$XDG_CONFIG_HOME/flowy-agent-store`, or `~/.config/flowy-agent-store` when unset |
+
+`FLOWY_AGENT_STORE_CONFIG_DIR` overrides that directory; container deployments usually point it at a mount.
 
 ---
 
 ## 1. `config.toml`
 
-The default path is `<data-dir>/config.toml`; `--config <file>` or `HostOptions.configPath` points elsewhere. The file carries the three tables the host acts on: `[host]`, `[mcp]`, and `[[market]]`.
+Lookup order:
+
+1. the path given by `--config <file>` or `HostOptions.configPath`;
+2. a `config.toml` beside the data directory (single-directory deployments that keep both together);
+3. `config.toml` in the config directory.
+
+The file carries the three tables the host acts on: `[host]`, `[mcp]`, and `[[market]]`.
 
 ```toml
 [host]
-data_dir = ".agent-store"   # relative to this file
-transport = "ws"            # memory | ws
+data_dir = "/var/lib/flowy-agent-store"   # relative paths resolve against this file
+transport = "ws"                          # memory | ws
 host = "127.0.0.1"
 port = 8787
 
 [mcp]
-file = "mcp.json"           # relative to the data directory
+file = "mcp.json"                         # relative to this file
 
 [[market]]
 name = "flowy-market"
@@ -37,11 +53,11 @@ source = "https://example.com/wb-market/connectors/index.json"
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `file` | string | `mcp.json` | Connector declaration file; relative paths resolve against the data directory |
+| `file` | string | `mcp.json` | Connector declaration file; relative paths resolve against the config file's directory |
 
 ### `[[market]]`
 
-There may be several; each is registered by `name` at startup, and an existing entry is skipped.
+There may be several; each is registered by `name` at startup, and an existing entry is skipped. A relative `source` resolves against the config file's directory.
 
 | Key | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -54,7 +70,7 @@ There may be several; each is registered by `name` at startup, and an existing e
 
 ## 2. `mcp.json`
 
-The default path is `<data-dir>/mcp.json`; `[mcp] file` or `--mcp-servers` can point elsewhere. The file is read at startup and registered as connectors; `connector/register` still adds more later.
+It sits next to `config.toml` by default; `[mcp] file` or `--mcp-servers` can point elsewhere. The file is read at startup and registered as connectors; `connector/register` still adds more later.
 
 Both shapes are accepted:
 
@@ -83,7 +99,7 @@ Every effective value carries a source marker, so an entry point can apply its o
 | `config` | Declared in `config.toml` |
 | `default` | Neither of the above |
 
-A file named by `--config` or `HostOptions.configPath` must exist; a missing one is an error. A missing `config.toml` at the default path is not.
+A file named by `--config` or `HostOptions.configPath` must exist; a missing one is an error. A miss at the other two lookup locations is not.
 
 ---
 
@@ -106,17 +122,21 @@ Options of the standalone `flowy-agent-store-node`; see the [command line page](
 | `--host` | config file or `127.0.0.1` | Bind address |
 | `--port` | config file or `8787` | Listening port |
 | `--data-dir` | config file or `.agent-store` | Data directory |
-| `--config` | `<data-dir>/config.toml` | Config file path |
-| `--mcp-servers` | `[mcp] file` or `<data-dir>/mcp.json` | Connector declaration file |
+| `--config` | `config.toml` beside the data directory, else the one in the config directory | Config file path |
+| `--mcp-servers` | `[mcp] file`, or `mcp.json` beside `config.toml` | Connector declaration file |
 
 ---
 
-## 6. Data directory
+## 6. Directory layout
+
+The config directory holds user configuration; the data directory holds state and cache:
 
 ```text
-<data-dir>/
+<configDir>/                  # Windows: %APPDATA%\flowy-agent-store
 ├── config.toml               # Host configuration
-├── mcp.json                  # Connector declarations
+└── mcp.json                  # Connector declarations
+
+<data-dir>/                   # deletable and rebuildable
 ├── runtime-state.json        # Snapshots, install records, connector registrations
 ├── store/snapshots/<id>/     # Immutable asset snapshots
 ├── markets/<id>/             # Marketplace cache and unpacked entries
@@ -128,18 +148,18 @@ Options of the standalone `flowy-agent-store-node`; see the [command line page](
 
 ## 7. Environment variables and boundaries
 
-The host reads no environment switches of its own. stdio connectors inherit the parent environment with credential values layered on top. Model providers, memory distillation, tool-domain trimming, and connector proxy policy belong to the application; tables for them are reported as warnings.
+The host reads no other environment switches. stdio connectors inherit the parent environment with credential values layered on top. Model providers, memory distillation, tool-domain trimming, and connector proxy policy belong to the application; tables for them are reported as warnings.
 
 ---
 
 ## 8. Complete example
 
-This configuration is ready to use: put config.toml and mcp.json in the data directory, then start the host.
+This configuration is ready to use: keep `config.toml` and `mcp.json` in the same config directory, and let `[host] data_dir` name the data directory.
 
-``toml
-# <data-dir>/config.toml
+```toml
+# <configDir>/config.toml
 [host]
-data_dir = "."            # relative to this file
+data_dir = "C:/data/flowy-agent-store"   # relative paths resolve against this file
 transport = "ws"
 host = "127.0.0.1"
 port = 8787
@@ -151,16 +171,16 @@ file = "mcp.json"
 [[market]]
 name = "local-dev"
 source_kind = "directory"
-source = "../market"
+source = "./market"
 
 # Remote index; a refresh downloads index.json only
 [[market]]
 name = "flowy-market"
 source_kind = "url"
 source = "https://www.modelscope.cn/models/me9rez/flowy-marketplace/resolve/master/wb-market/connectors/index.json"
-``
+```
 
-``json
+```json
 {
   "mcpServers": {
     "docs": {
@@ -183,10 +203,10 @@ source = "https://www.modelscope.cn/models/me9rez/flowy-marketplace/resolve/mast
     }
   }
 }
-``
+```
 
-``bash
-flowy-agent-store-node --data-dir ./data
-``
+```bash
+flowy-agent-store-node --data-dir /var/lib/flowy-agent-store
+```
 
-Credentials stay out of the file: DOCS_TOKEN is written to the encrypted store through connector/credential/set, and the credential_headers template fills the request header at call time. stdio connectors receive credentials as environment variables, overriding an nv literal of the same name.
+Credentials stay out of the file: `DOCS_TOKEN` is written to the encrypted store through `connector/credential/set`, and the `credential_headers` template fills the request header at call time. stdio connectors receive credentials as environment variables, overriding an `env` literal of the same name.
