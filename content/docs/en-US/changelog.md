@@ -22,7 +22,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 ```json
 {
   "versions": ["0.1.0-beta.2", "0.1.0-beta.3", "0.1.0-beta.4", "0.1.0-beta.5", "0.1.0-beta.6", "0.1.0-beta.7", "0.1.0-beta.8", "0.1.0-beta.9", "0.1.0-beta.10", "0.1.0-beta.11", "0.1.0-beta.12", "0.1.0-beta.14", "0.1.0-beta.15", "0.1.0-beta.16", "0.1.0-beta.17", "0.1.0"],
-  "dist-tags": { "beta": "0.1.0-beta.17", "latest": "0.1.0-beta.2" },
+  "dist-tags": { "beta": "0.1.0-beta.17", "latest": "0.1.0-beta.17" },
   "time": {
     "0.1.0": "2026-09-09T09:09:04.795Z",
     "0.1.0-beta.2": "2026-09-09T09:27:36.122Z",
@@ -48,7 +48,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 | Version | Published (UTC) | Change type | Current dist-tag |
 | --- | --- | --- | --- |
-| `0.1.0-beta.17` | 2026-12-10 | Additive (protocol fingerprint stays `fp-23`) | `beta` |
+| `0.1.0-beta.17` | 2026-12-10 | Additive (protocol fingerprint stays `fp-23`) | `beta`, `latest` |
 | `0.1.0-beta.16` | 2026-12-10 | Breaking (strict protocol equality: `fp-21` → `fp-23`, upgrade in lockstep) | — |
 | `0.1.0-beta.15` | 2026-11-11 | Additive (wire fingerprint stays `fp-21`) | — |
 | `0.1.0-beta.14` | 2026-11-09 | Breaking (strict protocol fingerprint `fp-18` → `fp-21`; upgrade mandatory) | — |
@@ -62,7 +62,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 | `0.1.0-beta.5` | 2026-09-17 | Breaking (strict protocol fingerprint `fp-1` → `fp-7`) | — |
 | `0.1.0-beta.4` | 2026-09-16 | Breaking (strict protocol fingerprint + type narrowing) | — |
 | `0.1.0-beta.3` | 2026-09-10 | Additive (non-breaking) | — |
-| `0.1.0-beta.2` | 2026-09-09 | Additive (non-breaking) | `latest` |
+| `0.1.0-beta.2` | 2026-09-09 | Additive (non-breaking) | — |
 | `0.1.0` | 2026-09-09 | Initial release | none |
 
 ### 2.1 `0.1.0-beta.17` — 2026-12-10T08:00:43Z
