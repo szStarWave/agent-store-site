@@ -1,12 +1,14 @@
 # Architecture & System Specification
 
-Flowy Agent Store adopts a **local-first**, highly decoupled, and event-sourced system architecture. Cloud services only manage the distribution and indexing of resource definitions, while the host runtime on the local machine retains full authority over model inference scheduling, tool sandbox execution, workspace state persistence, and sensitive credential management.
+Flowy Agent Store adopts a local-first architecture with event-sourced state. The cloud only distributes resource definitions and serves search indexes; the host runtime on the local machine handles asset ingestion, marketplace synchronisation, connector access, session state persistence, and credential custody.
+
+The runtime is distributed as npm packages and executed by Node.js. It contains no compiled native components and requires no preinstalled external binary.
 
 ---
 
 ## 1. System Layered Topology
 
-The system is structured from top to bottom into the distribution layer, ingestion and catalog layer, runtime adaptation layer, execution engine core, wire protocol layer, and presentation layer:
+The system is structured from top to bottom into the distribution layer, ingestion and catalog layer, runtime adaptation layer, host runtime, wire protocol layer, and presentation layer:
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -25,8 +27,8 @@ The system is structured from top to bottom into the distribution layer, ingesti
 └────────────────────────────────────┬────────────────────────────────────┘
                                      │ Execution Instruction Mapping
 ┌────────────────────────────────────▼────────────────────────────────────┐
-│                    Execution Engine Core (allo Engine)                  │
-│  Rust Async Runtime (Tokio) │ Tool Sandbox │ MCP Host │ Event Bus       │
+│                    Host Runtime (Node.js)                              │
+│  State Store │ MCP Pool │ OAuth & Secrets │ Market Sync │ Asset Routes  │
 └────────────────────────────────────┬────────────────────────────────────┘
                                      │ App Server Protocol (JSON-RPC 2.0)
 ┌────────────────────────────────────▼────────────────────────────────────┐
@@ -47,39 +49,52 @@ Each tier adheres to strict boundaries and unidirectional dependencies:
 | Distribution Layer | ModelScope CDN, Git remotes, manifest indexes | Maintains metadata packages and versioned archives for experts, skills, and connectors | Stateless, remote read-only, content addressed by SHA-256 digest |
 | Ingestion & Catalog Layer | Importer engine, PluginSnapshot store, Catalog index | Path verification, escape mitigation, metadata parsing, immutable snapshot generation, and local registration | Write-once read-only snapshots; version bumps generate distinct snapshot instances |
 | Orchestration & Adaptation Layer | Runtime Adapter, Agent Team orchestrator, DAG scheduler | Domain object mapping, dynamic planning context derivation, step dependency resolution, and concurrency control | Dynamically evaluated at runtime, session isolation, member system prompts hermetically partitioned |
-| Execution Engine Core | `allo` native core (Rust), async scheduler, MCP Client host | Single binary process, model API transport, sandboxed tool dispatch, append-only event logging | Daemon-grade persistence based on SQLite WAL and local workspace filesystem |
-| Wire Protocol Layer | App Server protocol engine, WebSocket server, auth gateway | JSON-RPC 2.0 serialization, protocol version handshake, connection authentication, opaque ID translation | Stateful persistent connection supporting resume with cursor replay and backfill |
+| Host Runtime | `@flowy-agent-store/runtime-node` (Node.js ≥ 22, pure ESM), MCP pool, credential store | Asset ingestion, marketplace sync, connector registration and tool proxying, OAuth authorisation, event logging | Long-lived process; state lives in the state file and immutable snapshot directories |
+| Wire Protocol Layer | App Server protocol engine, WebSocket server, HTTP route table | JSON-RPC 2.0 serialization, protocol version handshake, connection authentication, opaque ID translation | Stateful persistent connection supporting resume with cursor replay and backfill |
 | Presentation Layer | Embedded React workbench (Web UI), TypeScript SDK, CLI init tool | User interface rendering, stream handling, command invocation, and local credential setup assistance | Client process lifecycle, fully decoupled from execution core via standard protocols |
 
 ---
 
 ## 2. Core Subsystem Architecture
 
-### 2.1 Native allo Execution Engine (Rust Core)
+### 2.1 Node Host Runtime (runtime-node)
 
-The core execution engine `allo` is built entirely in Rust and distributed as a self-contained single binary:
+The host runtime is composed of four npm packages, with dependencies flowing in one direction:
 
-- **Zero External Runtime Dependencies**: The host machine requires no pre-installed Node.js, Python, Docker, or system-level shared libraries; it runs directly out of the box;
-- **Lightweight Async Concurrency**: Built upon the Tokio asynchronous runtime, a single thread can drive event scheduling across hundreds of concurrent sessions with significantly lower memory footprint than Electron or Python solutions;
-- **Process Crash Isolation**: Model inference network calls, long-running batch operations, and external tool invocations execute within bounded asynchronous tasks, ensuring individual timeouts or errors never crash the host process;
-- **Deterministic Execution Scheduling**: All runtime side effects (file mutations, network egress, environment variable reads) pass through unified I/O barriers for auditing and event recording.
+| Package | Responsibility |
+| --- | --- |
+| `@flowy-agent-store/protocol` | Type contracts, error codes, and JSON-RPC codecs; no runtime-specific dependency |
+| `@flowy-agent-store/client` | `AppServerClient` and two transports (WebSocket, HTTP), decoupled from application logic |
+| `@flowy-agent-store/runtime-node` | Host implementation: store and snapshots, marketplace sync, connector registration, OAuth, credential custody |
+| `@flowy-agent-store/sdk` | `launchHarness()` and other launch helpers for integration and tests |
+
+The runtime follows these engineering constraints:
+
+- Source is pure ESM with no build step, executed by Node.js 22 or newer;
+- The single runtime dependency is `@modelcontextprotocol/sdk`, so protocol negotiation and transport behaviour follow the reference implementation;
+- State is written with deterministic serialisation, and asset content is addressed by snapshot version and SHA-256 digest;
+- Credentials are encrypted with AES-256-GCM and stored apart from the key file; reading them requires a host method.
+
+MCP connectors are managed by a pool that supports stdio, Streamable HTTP, and SSE. Registrations persist with the state file and are restored on restart. A dropped connection is discarded and re-established on the next call. Tools, resources, and prompts are proxied over the same connection.
+
+Authorising a remote connector reads the protected resource metadata (RFC 9728) to locate the authorisation server, reads that server's metadata, registers a public client when no `client_id` exists (RFC 7591), runs the authorisation code flow with PKCE (S256), and sends the `resource` parameter (RFC 8707). The token, refresh token, and expiry are written to the credential store and refreshed before expiry; when refreshing fails the call returns `authorization_required` and the caller starts the flow again.
 
 ### 2.2 App Server Protocol Layer
 
-The presentation tier (Web UI, TypeScript SDK, CLI) communicates with the `allo` runtime via the standardized **App Server Protocol**:
+The presentation tier (Web UI, TypeScript SDK, CLI) communicates with the host runtime over the App Server Protocol:
 
-- **Transport Medium**: Uses a bidirectional WebSocket connection for primary event streams (session lifecycles, real-time token streams, tool confirmations, DAG step transitions), supplemented by HTTP endpoints for binary uploads, health checks, and readiness probes;
-- **JSON-RPC 2.0 Specification**: All control commands (such as `conversation/create`, `conversation/send`, `run/cancel`) adhere to JSON-RPC 2.0, providing strict request-response matching and strongly typed error codes;
-- **Opaque Identifiers**: All identifiers exposed to clients (e.g. `conv_...`, `run_...`, `snap_...`) are obfuscated opaque strings, hiding database auto-increment keys and physical host file paths;
-- **Protocol Version Fingerprint Handshake**: Upon port binding, the host outputs a single JSON notification to stdout containing the protocol fingerprint and authentication status. Clients must verify exact equality of `protocol_version` before proceeding:
+- Transport: WebSocket carries session lifecycles, real-time token streams, and tool calls; an HTTP route table carries health checks, asset reads, and read-only queries;
+- JSON-RPC 2.0: control commands (such as `conversation/create`, `conversation/send`, `run/cancel`) follow JSON-RPC 2.0, with one response per request and stable error codes;
+- Opaque identifiers: identifiers exposed to clients (`conv_...`, `run_...`, `snap_...`) are opaque strings and never reveal storage keys or filesystem paths;
+- Protocol version fingerprint handshake: once ready, the host prints a single JSON line to stdout; clients verify `protocol_version` before proceeding:
 
 ```json
-{"agent_store":"listening","host":"127.0.0.1","port":8787,"url":"http://127.0.0.1:8787/","protocol_version":"fp-12","version":"0.8.2","auth":"disabled-local"}
+{"agent_store":"listening","host":"127.0.0.1","port":8787,"url":"http://127.0.0.1:8787/","protocol_version":"fp-23","version":"0.1.0-beta.16","auth":"disabled-local"}
 ```
 
 ### 2.3 Asset Ingestion & Immutable Snapshot Engine
 
-External plugins and marketplace packages must traverse a rigorous Importer Pipeline before entering the local runtime, neutralizing malicious path escapes and dependency drift:
+External plugins and marketplace packages pass through an Importer Pipeline before entering the local runtime, which blocks path escapes and dependency drift:
 
 ```text
 [ External Marketplaces / Plugin Dirs / Local Folders ]
@@ -94,47 +109,45 @@ External plugins and marketplace packages must traverse a rigorous Importer Pipe
 3. Full Tree SHA-256 Digest Computation (content_digest)
                          │
                          ▼
-4. Copy to Versioned Archive Directory (~/.agent-store/snapshots/<slug>-<digest>/)
+4. Copy to Versioned Snapshot Directory (store/snapshots/<snapshot_id>/)
                          │
                          ▼
 5. Generate PluginSnapshot (Records version manifest, dependencies, compatibility matrix)
                          │
                          ▼
-[ Write to Local SQLite Catalog for Hermetic Runtime Loading ]
+[ Register in runtime-state.json; the snapshot directory stays read-only ]
 ```
 
-- **Snapshot Immutability**: Once written to disk and cataloged, snapshots are marked read-only. Any source code edits or upstream updates trigger the generation of an entirely new snapshot entity;
-- **Execution Version Pinning**: Active (in-flight) sessions and Runs pin the specific `PluginSnapshot` instance active at creation time, immune to background catalog refreshes;
+- Snapshot immutability: a snapshot is never modified after it reaches the filesystem; source edits or upstream updates produce a new directory and a new registration;
+- Version pinning: running sessions and Runs bind to the `PluginSnapshot` they started with, unaffected by later installs or marketplace refreshes;
 - For plugin specifications and marketplace protocols, refer to [Plugins & Marketplace](/en-US/docs/plugins-market).
 
 ### 2.4 Local Storage & Concurrency Isolation
 
-Adhering to local data sovereignty, all operational state, session records, and asset caches are persisted within a controlled local data directory (`--data-dir`):
+All operational state, asset snapshots, and credentials are persisted within a local data directory (`--data-dir`):
 
 ```text
-~/.agent-store/ (or platform user directory, e.g. %LOCALAPPDATA%\Flowy\Nomi-dev)
-├── config.toml               # Host configuration (API providers / default markets / proxy)
-├── mcp.json                  # Static local private MCP Server declarations
-├── store.db                  # Primary SQLite database (WAL mode, sessions, Runs, Catalog)
-├── store.db-wal              # SQLite Write-Ahead Log
-├── store.lock                # Single-instance OS file mutex lock
-├── snapshots/                # Physical archive of immutable asset snapshots
-│   └── <slug>-<digest>/      # Unpacked snapshot directory (scripts / prompts / assets)
-└── workspaces/               # Agent execution workspaces
-    └── <workspace_id>/       # Runtime sandbox directory (ephemeral artifacts / generated files)
+<data-dir>/
+├── runtime-state.json        # Snapshots, install records, and connector registrations
+├── store/snapshots/<id>/     # Immutable asset snapshots (scripts / prompts / assets)
+├── markets/<id>/             # Marketplace source cache and unpacked entries
+├── secrets.json              # Ciphertext, AES-256-GCM
+└── secret.key                # 32-byte key, mode 0600
 ```
 
-- **Single-Instance Mutex**: An OS-level exclusive file lock (`store.lock`) guarantees that only one `flowy-agent-store` process accesses a data directory at any time, preventing multi-process SQLite corruption;
-- **WAL Concurrency Mode**: SQLite operates in WAL (Write-Ahead Logging) mode by default, decoupling read queries from write transactions and ensuring responsive UI updates during high-frequency event streaming.
+- State writes: registrations are written back as a whole with deterministic serialisation; snapshot directories are never modified, and a version change produces a new directory and registration;
+- Instance boundary: one data directory belongs to one host instance, which uses its bound port as the instance boundary; concurrent writers on the same directory are not supported;
+- Credential separation: ciphertext and key live in separate files, so copying the state file yields no decryptable credential.
 
 ### 2.5 Security Enclave & Credential Boundaries
 
-The system enforces zero-secret exposure and the Principle of Least Privilege (PoLP) across all authentication layers:
+Credentials follow the principle of least privilege, and plaintext only exists inside the host process:
 
-- **`secret:<KEY>` Reference Pattern**: Connector configurations store named credential identifiers rather than raw plaintext API keys or tokens;
-- **Local Credential Enclave**: Actual secrets reside in OS-protected secure vaults (e.g. Keychain / DPAPI / restricted-permission secret stores);
-- **Interface Masking**: The App Server Protocol and Web UI only expose configuration status (`configured: true`), account masks (e.g. `ak-****98a`), and expiration timestamps; raw secrets never traverse WebSocket or HTTP responses;
-- **Network Boundaries**: By default, the server binds to `127.0.0.1` in trusted passwordless mode. Binding to public network interfaces (e.g. `--host 0.0.0.0`) strictly requires enabling `--auth` password protection;
+- Storage: credentials are stored per connector and per key, encrypted with AES-256-GCM; the IV and authentication tag travel with the ciphertext, and the key lives in a separate file;
+- Injection: a remote connector builds request headers from its `credential_headers` templates, with `MCP_AUTHORIZATION` as the default `Authorization` header; stdio connectors receive credentials through the child process environment;
+- Interface masking: `connector/credential/get` returns only field descriptions, `configured` state, and `missing` key names; credential values never traverse a WebSocket or HTTP response;
+- Persistence boundary: environment values supplied inline at registration are written to the credential store, and the state file keeps only key names;
+- Network boundary: the runtime binds to `127.0.0.1` by default; exposing it on a public interface requires authentication, otherwise the credential routes are reachable from the local network;
 - For detailed configuration parameters and CLI options, see [Configuration](/en-US/docs/configuration) and [Command-Line Interface](/en-US/docs/cli).
 
 ---

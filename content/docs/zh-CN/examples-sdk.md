@@ -2,7 +2,7 @@
 
 本文档为 [TypeScript SDK 接口参考](/zh-CN/docs/typescript-sdk) 的配套实战示例集，采用由浅入深的进阶编排，覆盖从 5 行代码极简上手到多 Agent 编排、连接器集成及生产高可用治理的完整工程范式。
 
-> **分层架构速查**：`@flowy-agent-store/protocol` 提供纯类型契约与错误模型；`@flowy-agent-store/client` 提供传输解耦的 `AppServerClient` 及 9 个业务子客户端；`@flowy-agent-store/sdk` 封装 Node.js 宿主进程管理（`launchHarness`）。实时事件流推荐使用 `WebSocketTransport`。
+> **分层速查**：`@flowy-agent-store/protocol` 提供类型契约与错误模型；`@flowy-agent-store/client` 提供传输解耦的 `AppServerClient` 与各业务子客户端；`@flowy-agent-store/runtime-node` 是宿主实现；`@flowy-agent-store/sdk` 提供 `launchHarness` 等启动封装。实时事件流使用 `WebSocketTransport`。
 
 ## 1. 快速上手：5 行代码拉起与首个对话
 
@@ -10,7 +10,8 @@
 | --- | --- | --- |
 | `@flowy-agent-store/protocol` | 纯类型契约、错误定义与编解码工具函数 | 通用环境（Node.js / 浏览器 / 零运行时依赖） |
 | `@flowy-agent-store/client` | 传输解耦的 `AppServerClient` 客户端及各业务子模块 | 通用环境（Node.js / 浏览器 / Electron 渲染进程） |
-| `@flowy-agent-store/sdk` | Node.js 宿主进程生命周期管理、端口分配与测试编排 | Node.js ≥ 22 或 Bun |
+| `@flowy-agent-store/runtime-node` | 宿主实现：存储、市场、连接器、OAuth、凭据 | Node.js ≥ 22 |
+| `@flowy-agent-store/sdk` | `launchHarness`、`startHost` 与导出助手 | Node.js ≥ 22 |
 
 ```bash
 # 安装 SDK 统一封装包（依赖 Node.js ≥ 22 或 Bun）
@@ -409,11 +410,9 @@ if (call.is_error) console.warn(call.result);
 ```ts
 import { launchHarness } from "@flowy-agent-store/sdk";
 
-// 运行环境：Node.js ≥ 22 / Bun；需宿主二进制（AGENT_STORE_BIN 或 @flowy-agent-store/runtime-* 包）
+// 运行环境：Node.js ≥ 22；宿主在进程内启动，无需预置二进制
 const harness = await launchHarness({
-  bin: process.env["AGENT_STORE_BIN"],
   client: { name: "catalog-search-demo", version: "1.0.0" },
-  marketDownload: "lazy",
 });
 
 try {
@@ -822,40 +821,38 @@ console.log(`HTTP 支持的方法数: ${Object.keys(httpRouteTable()).length}`);
 import { launchHarness } from "@flowy-agent-store/sdk";
 
 const harness = await launchHarness({
-  bin: "/opt/flowy-agent-store/flowy-agent-store", // 显式锁定二进制制品
-  dataDir: "/var/lib/my-app/agent-store",          // 自持目录：进程关闭时不被删除，持久化复用
-  readyTimeoutMs: 180_000,                         // 冷启动建库超时预算（180 秒）
-  requestTimeoutMs: 120_000,                       // 单次请求超时预算（120 秒）
-  extraArgs: ["--agent-store-config", "/etc/my-app/agent-store.toml"],
+  dataDir: "/var/lib/my-app/agent-store", // 自持目录：close 时不删除，可跨进程复用
+  transport: "ws",                        // 绑定回环端口，允许外部消费者接入
+  requestTimeoutMs: 120_000,              // 单次请求超时预算（120 秒）
   client: { name: "ci-worker", version: "1.0.0" },
-  onExit: (info) => console.warn(`运行时退出: code=${info.code}, signal=${info.signal}`),
 });
 
 try {
   const store = await harness.listStore();
   console.log(`市场条目: ${store.items.length}, 市场更新中: ${store.markets_pending}`);
+  console.log(`监听地址: ${harness.host.url}`);
 } finally {
-  await harness.close(); // 优雅关闭进程，自持数据目录保持完整
+  await harness.close(); // 断开连接并停止宿主，自持数据目录保持完整
 }
 ```
 
-#### 6.2.2 独立进程托管（spawnAppServer 与客户端解耦）
+#### 6.2.2 宿主与客户端分离（startHost 加外部客户端）
 
 ```ts
-import { spawnAppServer } from "@flowy-agent-store/sdk";
+import { startHost } from "@flowy-agent-store/sdk";
 import { AppServerClient, WebSocketTransport } from "@flowy-agent-store/client";
 
-// 仅拉起并托管独立服务端进程，不绑定内建客户端
-const server = await spawnAppServer({
+// 只启动宿主，不创建内建客户端；外部进程通过回环 WebSocket 接入
+const host = await startHost({
   dataDir: "/var/lib/my-app/agent-store",
+  transport: "ws",
   host: "127.0.0.1",
-  port: 0, // 由操作系统动态分配可用端口
+  port: 0, // 由系统分配可用端口
 });
 
 try {
-  const wsUrl = `ws://${server.readiness.host}:${server.readiness.port}/api/app-server/ws`;
   const client = new AppServerClient({
-    transport: new WebSocketTransport(wsUrl),
+    transport: new WebSocketTransport(`${host.url.replace(/^http/, "ws")}/api/app-server/ws`),
     client: { name: "external-client", version: "1.0.0" },
   });
   await client.connect();
@@ -863,7 +860,7 @@ try {
   const catalog = await client.connectors.list();
   console.log(`连接器数量: ${catalog.length}`);
 } finally {
-  await server.close(); // 终止服务端进程
+  await host.close(); // 停止宿主
 }
 ```
 

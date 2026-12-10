@@ -2,7 +2,7 @@
 
 This document serves as the practical companion cookbook for the [TypeScript SDK reference](/en-US/docs/typescript-sdk), organized progressively from a 5-line quick start to multi-agent orchestration, connector integrations, and production governance.
 
-> **Architecture quick reference**: `@flowy-agent-store/protocol` provides pure type contracts and error models; `@flowy-agent-store/client` provides transport-decoupled `AppServerClient` and 9 business subclients; `@flowy-agent-store/sdk` encapsulates Node.js host process management (`launchHarness`). Streaming events require `WebSocketTransport`.
+> **Architecture quick reference**: `@flowy-agent-store/protocol` provides type contracts and error models; `@flowy-agent-store/client` provides the transport-decoupled `AppServerClient` and domain subclients; `@flowy-agent-store/runtime-node` is the host implementation; `@flowy-agent-store/sdk` provides `launchHarness` and launch helpers. Streaming events use `WebSocketTransport`.
 
 ## 1. Quick start: launch and first conversation in 5 lines
 
@@ -10,7 +10,8 @@ This document serves as the practical companion cookbook for the [TypeScript SDK
 | --- | --- | --- |
 | `@flowy-agent-store/protocol` | Pure type contracts, error hierarchies, and decoding utilities | Universal (Node.js / Browser / zero runtime dependencies) |
 | `@flowy-agent-store/client` | Transport-decoupled `AppServerClient` and domain subclients | Universal (Node.js / Browser / Electron renderer) |
-| `@flowy-agent-store/sdk` | Node.js host process management, port allocation, and test harness | Node.js ≥ 22 or Bun |
+| `@flowy-agent-store/runtime-node` | Host implementation: store, marketplace, connectors, OAuth, credentials | Node.js ≥ 22 |
+| `@flowy-agent-store/sdk` | `launchHarness`, `startHost`, and export helpers | Node.js ≥ 22 |
 
 ```bash
 # Install the unified SDK package (requires Node.js ≥ 22 or Bun)
@@ -20,7 +21,7 @@ npm install @flowy-agent-store/sdk # or pnpm add @flowy-agent-store/sdk
 ```ts
 import { launchHarness } from "@flowy-agent-store/sdk";
 
-// 1. Launch local host process, allocate port, and complete handshake in one call
+// 1. Start the host in process and complete the handshake in one call
 const harness = await launchHarness({
   client: { name: "quickstart-app", version: "1.0.0" },
 });
@@ -418,11 +419,9 @@ The example below demonstrates the canonical workflow for interactive search and
 ```ts
 import { launchHarness } from "@flowy-agent-store/sdk";
 
-// Runtime: Node.js ≥ 22 / Bun; requires the host binary (AGENT_STORE_BIN or the @flowy-agent-store/runtime-* package)
+// Runtime: Node.js ≥ 22; the host starts in process and needs no preinstalled binary
 const harness = await launchHarness({
-  bin: process.env["AGENT_STORE_BIN"],
   client: { name: "catalog-search-demo", version: "1.0.0" },
-  marketDownload: "lazy",
 });
 
 try {
@@ -832,40 +831,38 @@ console.log(`HTTP supported method count: ${Object.keys(httpRouteTable()).length
 import { launchHarness } from "@flowy-agent-store/sdk";
 
 const harness = await launchHarness({
-  bin: "/opt/flowy-agent-store/flowy-agent-store", // Explicit binary path
-  dataDir: "/var/lib/my-app/agent-store",          // Persistent directory: preserved across restarts
-  readyTimeoutMs: 180_000,                         // Cold start database timeout (180s)
-  requestTimeoutMs: 120_000,                       // Request timeout (120s)
-  extraArgs: ["--agent-store-config", "/etc/my-app/agent-store.toml"],
+  dataDir: "/var/lib/my-app/agent-store", // Persistent directory: preserved by close
+  transport: "ws",                        // Bind a loopback port so external consumers can connect
+  requestTimeoutMs: 120_000,              // Request timeout (120s)
   client: { name: "ci-worker", version: "1.0.0" },
-  onExit: (info) => console.warn(`Runtime exited: code=${info.code}, signal=${info.signal}`),
 });
 
 try {
   const store = await harness.listStore();
   console.log(`Catalog entries: ${store.items.length}, warming: ${store.markets_pending}`);
+  console.log(`Listening at: ${harness.host.url}`);
 } finally {
-  await harness.close(); // Clean shutdown preserving persistent data directory
+  await harness.close(); // Closes the connection and stops the host; the data directory stays
 }
 ```
 
-#### 6.2.2 Decoupled process management with spawnAppServer
+#### 6.2.2 Host and client separated (startHost plus an external client)
 
 ```ts
-import { spawnAppServer } from "@flowy-agent-store/sdk";
+import { startHost } from "@flowy-agent-store/sdk";
 import { AppServerClient, WebSocketTransport } from "@flowy-agent-store/client";
 
-// Manage standalone daemon process without bound client
-const server = await spawnAppServer({
+// Start the host without a built-in client; the consumer connects over loopback
+const host = await startHost({
   dataDir: "/var/lib/my-app/agent-store",
+  transport: "ws",
   host: "127.0.0.1",
-  port: 0, // OS allocates free dynamic port
+  port: 0, // OS allocates a free port
 });
 
 try {
-  const wsUrl = `ws://${server.readiness.host}:${server.readiness.port}/api/app-server/ws`;
   const client = new AppServerClient({
-    transport: new WebSocketTransport(wsUrl),
+    transport: new WebSocketTransport(`${host.url.replace(/^http/, "ws")}/api/app-server/ws`),
     client: { name: "external-client", version: "1.0.0" },
   });
   await client.connect();
@@ -873,7 +870,7 @@ try {
   const catalog = await client.connectors.list();
   console.log(`Connector count: ${catalog.length}`);
 } finally {
-  await server.close(); // Terminate server process
+  await host.close(); // Stop the host
 }
 ```
 

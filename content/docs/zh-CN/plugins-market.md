@@ -83,7 +83,7 @@ source = "https://www.modelscope.cn/models/me9rez/flowy-marketplace/resolve/mast
                      │
                      ▼
 ┌────────────────────────────────────────────────────────┐
-│ 5. 生成 PluginSnapshot 并向本地 SQLite Catalog 登记定义 │
+│ 5. 生成 PluginSnapshot 并登记进 runtime-state.json   │
 └────────────────────────────────────────────────────────┘
 ```
 

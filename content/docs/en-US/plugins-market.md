@@ -83,7 +83,7 @@ Triggering an installation via the marketplace (`store/install-entry`) or local 
                            │
                            ▼
 ┌────────────────────────────────────────────────────────┐
-│ 5. Generate PluginSnapshot & Register in Local Catalog │
+│ 5. Generate PluginSnapshot, register state             │
 └────────────────────────────────────────────────────────┘
 ```
 

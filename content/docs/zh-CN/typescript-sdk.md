@@ -1,18 +1,19 @@
 # TypeScript SDK 接口参考
 
-Flowy Agent Store 提供三个分层解耦的官方 TypeScript 软件包，支持在 Node.js、Electron 及浏览器环境中以强类型形式访问本地 App Server：
+Flowy Agent Store 提供四个分层的官方 TypeScript 软件包，可在 Node.js、Electron 与浏览器环境中以强类型方式访问本地宿主运行时：
 
 | 包名 | 架构职责 | 运行环境 | 核心依赖 |
 | --- | --- | --- | --- |
-| `@flowy-agent-store/protocol` | 协议线类型定义（请求/响应/通知/错误）与编解码工具 | 通用环境（零运行时开销，无 Node/DOM 依赖） | 无 |
-| `@flowy-agent-store/client` | `AppServerClient` 核心客户端、9 个业务子客户端及 `Transport` 抽象 | 通用环境（不绑定特定 I/O 实现） | `@flowy-agent-store/protocol` |
-| `@flowy-agent-store/sdk` | 宿主运行时进程管理（二进制查找、回环建连、动态端口分配与就绪封装） | Node.js ≥ 22 或 Bun | `@flowy-agent-store/client`、`@flowy-agent-store/protocol` |
+| `@flowy-agent-store/protocol` | 协议线类型定义（请求/响应/通知/错误）与编解码工具 | 通用环境，无 Node 与 DOM 依赖 | 无 |
+| `@flowy-agent-store/client` | `AppServerClient`、业务子客户端与 `Transport` 抽象 | 通用环境，不绑定具体 I/O 实现 | `@flowy-agent-store/protocol` |
+| `@flowy-agent-store/runtime-node` | 宿主实现：存储与快照、市场同步、连接器、OAuth、凭据 | Node.js ≥ 22 | `@flowy-agent-store/protocol`、`@modelcontextprotocol/sdk` |
+| `@flowy-agent-store/sdk` | 启动封装：`launchHarness`、`startHost` 与导出助手 | Node.js ≥ 22 | `@flowy-agent-store/client`、`@flowy-agent-store/runtime-node`、`@flowy-agent-store/protocol` |
 
-三个包按集成场景灵活组合：**仅需契约类型定义**时引入 `protocol`；**连接既有运行中的 App Server 实例**时使用 `client`；**由 Node.js 进程托管运行时生命周期**时使用 `sdk` 的 `launchHarness`。
+四个包按集成场景组合：只需要类型契约时引入 `protocol`；连接已经运行的外部实例时使用 `client`；由当前进程托管宿主时使用 `runtime-node` 或 `sdk` 的 `launchHarness`。
 
 完整场景应用范例请参阅配套的 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk)。
 
-> **集成前置说明**：本文档面向开发者集成。终端桌面用户推荐直接安装官方可执行程序，详见 [快速开始](/zh-CN/docs/quick-start)。
+> **集成前置说明**：本文档面向开发者集成。终端用户通过 npm 安装对应包即可，详见 [快速开始](/zh-CN/docs/quick-start)。
 
 ---
 
@@ -867,10 +868,10 @@ const result = await materializeInstalled(harness, snapshotId, "./expert");
 
 ### 4.1 `launchHarness` 集成入口
 
-`launchHarness` 是 Node.js 宿主测试与集成环境下的标准入口。负责定位二进制进程、分配回环端口、建立 WebSocket 连接并完成协议握手：
+`launchHarness` 是 Node.js 侧启动宿主并完成协议握手的入口。默认使用 `memory` 传输，直接在进程内调用宿主方法，不占用端口；指定 `transport: "ws"` 时绑定回环地址并提供 WebSocket 连接：
 
 ```ts
-export interface HarnessOptions extends SpawnOptions {
+export interface HarnessOptions extends HostOptions {
   /** 客户端身份声明（包含唯一名称与语义化版本号） */
   client: ClientInfo;
   /** 客户端能力集声明（如 events、approvals、team_runtime） */
@@ -882,11 +883,13 @@ export interface HarnessOptions extends SpawnOptions {
 }
 
 export interface Harness extends AppServerClient {
-  /** 底层进程生命周期控制句柄（就绪态、数据目录、退出监控等） */
-  server: SpawnedServer;
-  /** 建连初始化阶段服务端返回的标准握手回执 */
-  handshake: InitializeResult;
-  /** 优雅释放长连接通信、终止托管子进程并回收临时资源目录 */
+  /** 宿主的运行状态、地址与生命周期 */
+  readonly host: HostHandle;
+  /** 资源路由的根地址，用于解析相对路径 */
+  readonly serverRootUrl: string;
+  /** 建连时的握手回执，含协议指纹 */
+  readonly handshake: InitializeResult;
+  /** 断开连接、停止宿主并删除自动创建的数据目录 */
   close(): Promise<void>;
 }
 ```
@@ -895,92 +898,78 @@ export interface Harness extends AppServerClient {
 
 | 配置字段 | 默认取值 | 行为说明 |
 | --- | --- | --- |
-| `client` | — | **必填项**；客户端唯一声明名称与版本号 |
-| `capabilities` | `{}` | 客户端功能集声明，支持按需声明 `events`、`approvals` 等 |
-| `token` | 省略 | 鉴权令牌，自动组装为 WebSocket 连接的 `?token=...` 查询参数 |
+| `client` | 必填 | 客户端名称与版本号，握手时上报 |
+| `capabilities` | `{}` | 客户端能力声明 |
+| `token` | 省略 | 鉴权令牌，仅 `ws` 传输使用 |
 | `requestTimeoutMs` | `30000` | 单次 RPC 调用超时上限（毫秒） |
+| `transport` | `"memory"` | `memory` 在进程内直接调用宿主方法；`ws` 绑定回环端口 |
+| `host`、`port` | `127.0.0.1`、`0` | 仅 `ws`：绑定地址与端口，端口 0 表示由系统分配 |
+| `dataDir` | 临时目录 | 数据目录；未指定时创建临时目录，`close()` 时删除 |
+| `mcpServers` | `{}` | 启动时注册的连接器 |
 
 `Harness` 实例成员构成：
 
 | 属性成员 | 类型定义 | 核心用途 |
 | --- | --- | --- |
-| `conversations` 等 9 个子模块 | `AppServerClient` 业务客户端 | 直接通过 `harness.<subclient>` 发起强类型调用 |
-| `handshake` | `InitializeResult` | 读取已验证的协议版本指纹与服务端特性清单 |
-| `server.readiness` | `ReadinessInfo` | 获取运行时动态分配的物理主机地址、端口及服务状态 |
-| `server.dataDir` | `string` | 获取当前实例绑定的本地存储路径 |
-| `server.exited` | `Promise<SpawnExitInfo>` | 监听子进程异常终止信号 |
-| `close()` | `() => Promise<void>` | 释放网络长连接、终止子进程并安全回收资源 |
+| 业务子客户端 | `AppServerClient` 的子模块 | 通过 `harness.<subclient>` 发起强类型调用 |
+| `host` | `HostHandle` | 宿主的 `url`、`port`、`dataDir`、`closed` |
+| `serverRootUrl` | `string` | 资源路由根地址 |
+| `handshake` | `InitializeResult` | 建连时核对的协议指纹与服务端能力 |
+| `close()` | `() => Promise<void>` | 断开连接、停止宿主、删除自动创建的目录 |
 
-### 4.2 底层进程原语与配置选项
+### 4.2 启动原语与配置选项
 
 | 导出原语 | 接口签名与职责说明 |
 | --- | --- |
-| `spawnAppServer(options)` | 仅拉起运行时子进程并等待 stdout 就绪通知（不建立长连接） |
-| `resolveAppServerBin(path?)` | 解析并定位可执行二进制绝对路径 |
-| `parseReadinessLine(line)` | 解析标准输出中的单行 JSON 就绪日志并提取端口号 |
-| `assertProtocolCompatible(ver)` | 校验协议指纹严格全等性，不匹配时抛出 `ProtocolError` |
+| `startHost(options)` | 只启动宿主并返回 `HostHandle`，不建立客户端连接 |
+| `launchHarness(options)` | 启动宿主并返回已完成握手的 `AppServerClient` |
+| `assertProtocolCompatible(version)` | 校验协议指纹是否相等，不等时抛出错误 |
 
 ```ts
-export interface ReadinessInfo {
-  /** 运行时绑定的回环主机名或 IP */
-  host: string;
-  /** 运行时动态分配的物理监听端口号 */
-  port: number;
-  /** 服务端协议指纹与初始化状态 */
-  status: string;
-}
-
-export interface SpawnExitInfo {
-  /** 进程退出状态码（正常退出为 0） */
-  code: number | null;
-  /** 终止进程的操作信号（如 SIGTERM 等） */
-  signal: NodeJS.Signals | null;
-}
-
-export interface SpawnOptions {
-  /** 显式指定宿主运行时可执行二进制文件的绝对路径 */
-  bin?: string;
-  /** 显式指定数据存储路径（未指定时自动创建临时目录并在 close 时彻底回收） */
+export interface HostOptions {
+  /** 宿主拥有的数据目录；缺省创建临时目录，close 时删除 */
   dataDir?: string;
-  /** 监听端口号（默认 0，由操作系统动态分配可用端口） */
+  /** memory：进程内直接调用宿主方法；ws：绑定回环端口 */
+  transport?: "memory" | "ws";
+  /** 绑定地址，仅 ws；只接受回环地址 */
+  host?: string;
+  /** 绑定端口，仅 ws；缺省为 0，由系统分配 */
   port?: number;
-  /** 传递给运行时进程的额外命令行参数列表 */
-  extraArgs?: string[];
-  /** 服务启动就绪日志等待时限（毫秒，默认 120,000） */
-  readyTimeoutMs?: number;
-  /** 注入子进程的环境变量键值字典（与父进程合并） */
-  env?: Record<string, string | undefined>;
-  /** 子进程的工作目录绝对路径 */
-  cwd?: string;
-  /** 监听子进程异常终止的回调函数 */
-  onExit?: (info: SpawnExitInfo) => void;
+  /** 启动时注册的 MCP 连接器 */
+  mcpServers?: Record<string, HostMcpServer>;
+}
+
+export interface HostHandle {
+  readonly transport: "memory" | "ws";
+  readonly url?: string;
+  readonly host?: string;
+  readonly port?: number;
+  readonly dataDir: string;
+  readonly ownsDataDir: boolean;
+  readonly protocolVersion: string;
+  readonly closed: Promise<void>;
+  close(): Promise<void>;
 }
 ```
 
-### 4.3 二进制检索顺序与解析契约
+### 4.3 数据目录与传输选择
 
-SDK 定位运行时的顺序为：
-1. `options.bin` 显式指定的路径；
-2. 操作系统环境变量 `AGENT_STORE_BIN`；
-3. 当前平台对应的可选安装包 `@flowy-agent-store/runtime-<platform>-<arch>` 的内置制品；
-4. 宿主系统的系统 `PATH` 环境变量。
+宿主有两种传输方式，选择取决于使用场景：
 
-```bash
-# 显式指定运行二进制路径
-AGENT_STORE_BIN=/opt/flowy-agent-store/flowy-agent-store node app.mjs
-```
+1. `memory`（默认）：在进程内直接调用宿主方法表，不监听端口，适合测试与同进程集成；
+2. `ws`：绑定回环地址并提供 WebSocket 连接，适合外部消费者或线级测试。
 
-所有未指定 `dataDir` 的实例均被视作临时测试环境，实例关闭时临时目录自动物理移除；显式提供 `dataDir` 时数据持久化保留。
+`ws` 传输只接受回环地址，指向其它主机时直接拒绝。`dataDir` 未指定时创建临时目录，`close()` 时删除；显式提供时数据保留，可用于跨进程复用同一份状态。
 
 ```ts
-/** 解析并返回 App Server 运行时的可执行文件绝对路径 */
-export function resolveAppServerBin(customPath?: string): Promise<string>;
+/** 启动宿主，返回句柄，不建立客户端连接 */
+export function startHost(options?: HostOptions): Promise<HostHandle>;
 
-/** 快速拉起托管的 App Server 子进程并完成协议握手初始化 */
+/** 启动宿主并返回已完成握手的客户端 */
 export function launchHarness(options: HarnessOptions): Promise<Harness>;
 ```
 
-进程启动与临时目录释放的完整生命周期范式请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §1 及 §6.2.1。
+启动与释放的完整生命周期范式请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §1 及 §6.2.1。
 
 ### 4.4 导出助手函数
 

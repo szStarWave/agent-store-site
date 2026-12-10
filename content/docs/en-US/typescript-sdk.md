@@ -1,18 +1,19 @@
 # TypeScript SDK reference
 
-Flowy Agent Store provides three layered, decoupled official TypeScript packages supporting strongly typed access to the local App Server across Node.js, Electron, and browser environments:
+Flowy Agent Store provides four layered official TypeScript packages supporting strongly typed access to the local host runtime across Node.js, Electron, and browser environments:
 
 | Package | Architectural role | Runtime environment | Core dependencies |
 | --- | --- | --- | --- |
-| `@flowy-agent-store/protocol` | Wire protocol type definitions (requests/responses/notifications/errors) and utilities | Universal (zero-runtime overhead, no Node/DOM dependencies) | None |
-| `@flowy-agent-store/client` | `AppServerClient` core client, 9 business subclients, and `Transport` abstractions | Universal (transport decoupled, no direct I/O binding) | `@flowy-agent-store/protocol` |
-| `@flowy-agent-store/sdk` | Host runtime process management (binary discovery, loopback binding, port discovery, and readiness wrapper) | Node.js ≥ 22 or Bun | `@flowy-agent-store/client`, `@flowy-agent-store/protocol` |
+| `@flowy-agent-store/protocol` | Wire protocol type definitions (requests/responses/notifications/errors) and utilities | Universal, no Node or DOM dependencies | None |
+| `@flowy-agent-store/client` | `AppServerClient`, business subclients, and `Transport` abstractions | Universal, transport decoupled from I/O | `@flowy-agent-store/protocol` |
+| `@flowy-agent-store/runtime-node` | Host implementation: store and snapshots, marketplace sync, connectors, OAuth, credentials | Node.js ≥ 22 | `@flowy-agent-store/protocol`, `@modelcontextprotocol/sdk` |
+| `@flowy-agent-store/sdk` | Launch helpers: `launchHarness`, `startHost`, and export utilities | Node.js ≥ 22 | `@flowy-agent-store/client`, `@flowy-agent-store/runtime-node`, `@flowy-agent-store/protocol` |
 
-The three packages combine across usage patterns: consume `protocol` when **only type contracts are needed**; consume `client` when **connecting to an active App Server instance**; consume `sdk`'s `launchHarness` when **managing runtime lifecycles programmatically from Node.js**.
+The packages combine across usage patterns: consume `protocol` for type contracts alone; consume `client` to connect to an already running instance; host the runtime in the current process with `runtime-node` or `sdk`'s `launchHarness`.
 
 For comprehensive end-to-end integration examples, refer to the companion [TypeScript SDK cookbook](/en-US/docs/examples-sdk).
 
-> **Integration Notice**: This document targets software developers. Desktop end-users should install precompiled binary releases, as described in the [Quick start](/en-US/docs/quick-start).
+> **Integration Notice**: This document targets developers. End users install the npm package they need, as described in the [Quick start](/en-US/docs/quick-start).
 
 ---
 
@@ -868,10 +869,10 @@ const result = await materializeInstalled(harness, snapshotId, "./expert");
 
 ### 4.1 launchHarness integration entrypoint
 
-`launchHarness` is the primary entrypoint for Node.js integrations and automated test suites. It resolves the runtime binary, spawns child processes, allocates ephemeral loopback ports, and establishes WebSocket handshakes:
+`launchHarness` starts a host and completes the protocol handshake. It uses the `memory` transport by default, calling host methods in process without binding a port; with `transport: "ws"` it binds a loopback address and serves a WebSocket connection:
 
 ```ts
-export interface HarnessOptions extends SpawnOptions {
+export interface HarnessOptions extends HostOptions {
   /** Client identity declaration (name, version) */
   client: ClientInfo;
   /** Capability set declarations (events, approvals, team_runtime) */
@@ -883,11 +884,13 @@ export interface HarnessOptions extends SpawnOptions {
 }
 
 export interface Harness extends AppServerClient {
-  /** Low-level child process lifecycle handle (readiness, dataDir, exited, close) */
-  server: SpawnedServer;
-  /** Initial handshake receipt returned by the server */
-  handshake: InitializeResult;
-  /** Gracefully releases transport, terminates child process, and cleans temp workspace */
+  /** Host state, address, and lifecycle */
+  readonly host: HostHandle;
+  /** Base URL for asset routes, used to resolve relative paths */
+  readonly serverRootUrl: string;
+  /** Handshake receipt captured at connect time, including the protocol fingerprint */
+  readonly handshake: InitializeResult;
+  /** Closes the connection, stops the host, and removes an auto-created data dir */
   close(): Promise<void>;
 }
 ```
@@ -896,92 +899,78 @@ Configuration field contract:
 
 | Option | Default | Behavior |
 | --- | --- | --- |
-| `client` | — | **Required**; Unique client identity recorded in server audit logs |
-| `capabilities` | `{}` | Capability declarations enabling optional features like `events` and `approvals` |
-| `token` | Omitted | Authentication token appended as `?token=...` query parameter |
-| `requestTimeoutMs` | `30000` | Per-request RPC timeout budget (milliseconds) |
+| `client` | Required | Client name and version, reported during the handshake |
+| `capabilities` | `{}` | Client capability declarations |
+| `token` | Omitted | Authentication token, used by the `ws` transport only |
+| `requestTimeoutMs` | `30000` | Per-request RPC timeout budget in milliseconds |
+| `transport` | `"memory"` | `memory` calls host methods in process; `ws` binds a loopback port |
+| `host`, `port` | `127.0.0.1`, `0` | `ws` only: bind address and port; 0 lets the system assign one |
+| `dataDir` | Temporary directory | Data directory; created when omitted and removed by `close()` |
+| `mcpServers` | `{}` | Connectors registered at startup |
 
 `Harness` instance members:
 
 | Member property | Type contract | Core purpose |
 | --- | --- | --- |
-| `conversations` and 8 other subclients | `AppServerClient` domain clients | Directly dispatch typed domain operations via `harness.<subclient>` |
-| `handshake` | `InitializeResult` | Access verified protocol fingerprint and server capabilities |
-| `server.readiness` | `ReadinessInfo` | Access dynamically allocated host, port, URL, and operational state |
-| `server.dataDir` | `string` | Inspect current local storage directory |
-| `server.exited` | `Promise<SpawnExitInfo>` | Await abnormal child process exits and termination signals |
-| `close()` | `() => Promise<void>` | Closes connection, terminates child processes, and cleans temp storage |
+| Domain subclients | `AppServerClient` subclients | Dispatch typed operations via `harness.<subclient>` |
+| `host` | `HostHandle` | Host `url`, `port`, `dataDir`, and `closed` |
+| `serverRootUrl` | `string` | Base URL for asset routes |
+| `handshake` | `InitializeResult` | Verified protocol fingerprint and server capabilities |
+| `close()` | `() => Promise<void>` | Closes the connection, stops the host, removes an auto-created directory |
 
-### 4.2 Low-level process primitives and options
+### 4.2 Launch primitives and options
 
 | Exported primitive | Signature and operational role |
 | --- | --- |
-| `spawnAppServer(options)` | Spawns daemon child process and awaits stdout readiness line (no client connection) |
-| `resolveAppServerBin(path?)` | Resolves absolute path to executable binary |
-| `parseReadinessLine(line)` | Parses single-line JSON readiness payload from stdout |
-| `assertProtocolCompatible(ver)` | Verifies strict protocol equality, throwing `ProtocolError` on mismatch |
+| `startHost(options)` | Starts the host and returns a `HostHandle` without a client connection |
+| `launchHarness(options)` | Starts the host and returns a connected `AppServerClient` |
+| `assertProtocolCompatible(version)` | Verifies protocol fingerprint equality and throws on mismatch |
 
 ```ts
-export interface ReadinessInfo {
-  /** Loopback host or IP bound by the runtime */
-  host: string;
-  /** Ephemeral physical port dynamically allocated by the operating system */
-  port: number;
-  /** Protocol version fingerprint and initialization status */
-  status: string;
-}
-
-export interface SpawnExitInfo {
-  /** Process exit status code (0 for normal termination) */
-  code: number | null;
-  /** Termination signal received by the child process */
-  signal: NodeJS.Signals | null;
-}
-
-export interface SpawnOptions {
-  /** Explicit absolute path to runtime executable binary */
-  bin?: string;
-  /** Explicit persistent data directory (omitted creates temp directory cleaned on close) */
+export interface HostOptions {
+  /** Data directory owned by the host; created as a temp dir when omitted */
   dataDir?: string;
-  /** Listening port number (default 0 assigns ephemeral OS port) */
+  /** memory: call host methods in process; ws: bind a loopback port */
+  transport?: "memory" | "ws";
+  /** Bind address, `ws` only; loopback addresses only */
+  host?: string;
+  /** Bind port, `ws` only; 0 lets the system assign one */
   port?: number;
-  /** Additional command line arguments passed to executable */
-  extraArgs?: string[];
-  /** Maximum readiness timeout budget in milliseconds (defaults to 120,000) */
-  readyTimeoutMs?: number;
-  /** Environment variables merged with parent process.env */
-  env?: Record<string, string | undefined>;
-  /** Working directory path for spawned child process */
-  cwd?: string;
-  /** Termination callback invoked on child process exit */
-  onExit?: (info: SpawnExitInfo) => void;
+  /** MCP connectors registered at startup */
+  mcpServers?: Record<string, HostMcpServer>;
+}
+
+export interface HostHandle {
+  readonly transport: "memory" | "ws";
+  readonly url?: string;
+  readonly host?: string;
+  readonly port?: number;
+  readonly dataDir: string;
+  readonly ownsDataDir: boolean;
+  readonly protocolVersion: string;
+  readonly closed: Promise<void>;
+  close(): Promise<void>;
 }
 ```
 
-### 4.3 Binary resolution order and runtime contract
+### 4.3 Data directories and transport choice
 
-The SDK resolves the runtime executable in the following order:
-1. Explicit path specified in `options.bin`;
-2. Operating system environment variable `AGENT_STORE_BIN`;
-3. Bundled binary inside optional platform packages `@flowy-agent-store/runtime-<platform>-<arch>`;
-4. System `PATH` environment variable.
+The host offers two transports, chosen by use case:
 
-```bash
-# Explicitly pin runtime binary location
-AGENT_STORE_BIN=/opt/flowy-agent-store/flowy-agent-store node app.mjs
-```
+1. `memory` (default): calls the host method table in process, binds no port, suited to tests and in-process integration;
+2. `ws`: binds a loopback address and serves a WebSocket connection, suited to external consumers and wire-level tests.
 
-Instances spawned without an explicit `dataDir` treat the workspace as temporary scratch storage, wiping it on `close()`. Providing an explicit `dataDir` preserves persistent storage across runs.
+The `ws` transport accepts loopback addresses only and refuses any other host. When `dataDir` is omitted a temporary directory is created and removed by `close()`; an explicit directory persists and can be shared across processes.
 
 ```ts
-/** Resolves absolute filesystem path to App Server runtime binary */
-export function resolveAppServerBin(customPath?: string): Promise<string>;
+/** Starts the host and returns a handle without a client connection */
+export function startHost(options?: HostOptions): Promise<HostHandle>;
 
-/** Spawns managed App Server child process and performs handshake initialization */
+/** Starts the host and returns a connected client */
 export function launchHarness(options: HarnessOptions): Promise<Harness>;
 ```
 
-Lifecycle patterns for process spawning and temporary directory release are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §1 and §6.2.1.
+Lifecycle patterns for starting and releasing a host are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §1 and §6.2.1.
 
 ### 4.4 Export helper utilities
 
