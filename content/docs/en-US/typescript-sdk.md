@@ -11,7 +11,7 @@ Flowy Agent Store provides four layered official TypeScript packages supporting 
 
 The packages combine across usage patterns: consume `protocol` for type contracts alone; consume `client` to connect to an already running instance; host the runtime in the current process with `runtime-node` or `sdk`'s `launchHarness`.
 
-> **Host capability boundary**: `@flowy-agent-store/runtime-node` provides assets, marketplaces, connectors, credentials, and export. The protocol definitions for the `conversations`, `runs`, and `workspaces` subclients stay in `client`, but the host does not implement those methods and calls return `unsupported_operation`. Conversation orchestration and model calls belong to the application above.
+> **Host capability boundary**: `@flowy-agent-store/runtime-node` provides assets, marketplaces, connectors, credentials, and export. From `fp-24`, `client` keeps only the faces the host serves (`store`, `connectors`, `skills`, `agents`, `teams`, `models`); conversation orchestration and model calls belong to the application above.
 
 For comprehensive end-to-end integration examples, refer to the companion [TypeScript SDK cookbook](/en-US/docs/examples-sdk).
 
@@ -46,7 +46,7 @@ The protocol package serves as the definitive source of truth for wire interacti
 
 | Export symbol | Contract definition and usage |
 | --- | --- |
-| `APP_SERVER_PROTOCOL_VERSION` | Protocol fingerprint constant (currently `"fp-23"`). Enforces strict equality during handshakes |
+| `APP_SERVER_PROTOCOL_VERSION` | Protocol fingerprint constant (currently `"fp-24"`). Enforces strict equality during handshakes |
 | `InitializeRequest` / `InitializeResult` | Protocol handshake payloads exchanging protocol versions, client identities, and host capabilities |
 | `ClientInfo` / `ClientCapabilities` | Client identity declarations (name, version) and feature subscriptions (`events`, `approvals`, `team_runtime`) |
 | `StoreList` / `StoreItem` / `StoreInstallResult` | Unified catalog structures and installation receipt models |
@@ -57,7 +57,6 @@ The protocol package serves as the definitive source of truth for wire interacti
 | `ExpertPack` / `ExpertPersona` / `ExpertAssetRef` | Expert export contract (`pack_format 5`: persona, skill and asset references, display metadata, connector classification) |
 | `ConnectorSummary` / `ConnectorDetail` / `ConnectorStatusView` | Connector catalog views, runtime health statuses, and probe outcomes |
 | `ConnectorRegistration` / `ConnectorCredential` | Dynamic MCP connector registration inputs and credential form state models |
-| `ConversationView` / `ConversationMessage` / `ConversationEvent` | Conversation models, transcript message structures, and streaming delta events |
 | `RunReceipt` / `RunView` / `RunResult` / `RunEvent` | Batch task execution lifecycle models and decision events |
 | `ServerNotification` / `WireError` | Downstream server push notifications and standardized wire error payloads |
 | `LocalizedText` / `LocalizedLang` | Localized display metadata contracts (`{ en?, zh? }`) and language union (`"zh"` \| `"en"`) |
@@ -286,6 +285,8 @@ export interface SkillsSubclient {
 
 #### `connectors` — Connector management, registration, and tool proxying
 
+`connector/status` and `connector/get` return `status`, `tool_count`, `last_error`, and `last_checked_at`. The last three are `null` until the first probe; `connector/test` refreshes them on success and on failure.
+
 ```ts
 export interface ConnectorSummary {
   /** Unique connector instance identifier (UUID) */
@@ -301,7 +302,7 @@ export interface ConnectorSummary {
   /** Whether connector is currently activated */
   enabled: boolean;
   /**
-   * Localized display tags (`fp-23`). One of two sources: the market index row,
+   * Localized display tags (`fp-24`). One of two sources: the market index row,
    * or the installed component's declaration. Absent when neither declares any
    * — an empty array means "declared, and empty", not "no tags".
    */
@@ -521,195 +522,6 @@ Search semantics and fetching contract (`store` sub-client):
 | **Prompt hints** | `quick_prompts` for skill and connector entries originates from the marketplace index row (`examples_zh` / `examples_en`, as these entries lack `plugin.json`); for experts and teams it comes from `quickPrompts` in `plugin.json`. When undeclared, it defaults to an empty array `[]`, and the caller should skip rendering hint lines. |
 | **Anti-patterns** | ❌ **Do not invoke `search()` without passing `items` inside high-frequency events (e.g. `input`)**: Each keystroke triggers full disk reads and DB queries; pass a pre-fetched array to degrade matching to pure in-memory filtering.<br>❌ **Do not infer an empty catalogue solely from `search()` returning empty arrays**: Always verify the `marketsPending` flag during startup.<br>❌ **Do not apply `ranges` across different fields**: Offset ranges strictly bind to the string identified by `field`; applying them to other strings causes slice misalignment or corruption. |
 
-#### `conversations` — Conversation creation, model options, and interaction
-
-```ts
-export interface ConversationCreateInput {
-  /** Initial conversation name or title */
-  name: string;
-  /** Bound expert or team identifier (optional) */
-  expertId?: string;
-  /** Explicit model override preference (optional) */
-  model?: string;
-}
-
-export interface ConversationView {
-  /** Unique conversation identifier (UUID) */
-  conversation_id: string;
-  /** Display title */
-  name: string;
-  /** Whether the conversation is currently generating or executing turns */
-  is_processing: boolean;
-  /** Unix timestamp in milliseconds when conversation was created */
-  created_at: number;
-  /** Unix timestamp in milliseconds of most recent turn activity */
-  updated_at: number;
-}
-
-export interface ConversationUpdateInput {
-  /** Updated title (optional) */
-  name?: string;
-  /** Updated model configuration parameters (optional) */
-  model?: string;
-}
-
-export interface ConversationSendOptions {
-  /** Dynamic skill or agent mentions injected into the current turn */
-  mentions?: Array<{ kind: "skill" | "agent"; id: string }>;
-  /** Absolute workspace filesystem file paths attached to turn */
-  attachments?: string[];
-}
-
-export interface ConversationSendReceipt {
-  /** Whether message turn was committed to persistent queue */
-  accepted: boolean;
-  /** Monotonic sequence number allocated by server */
-  sequence: number;
-}
-
-export interface ConversationsSubclient {
-  // 1. Conversation lifecycle
-  /** Create a new interactive conversation and initialize its context */
-  create(input: ConversationCreateInput): Promise<ConversationView>;
-  /** Retrieve current view snapshot for a conversation (model options and state) */
-  get(conversationId: string): Promise<ConversationView>;
-  /** List recent conversations (supports optional pagination limit) */
-  list(limit?: number): Promise<ConversationView[]>;
-  /** Update conversation metadata (e.g. title or associated model options) */
-  update(conversationId: string, input: ConversationUpdateInput): Promise<ConversationView>;
-  /** Soft-delete a specified conversation */
-  delete(conversationId: string): Promise<{ conversation_id: string; deleted: boolean }>;
-
-  // 2. Turn execution and messaging
-  /** Fetch paginated historical message turns for a conversation */
-  messages(query: ConversationMessagesQuery): Promise<ConversationMessagesPage>;
-  /** Send user message turn and trigger model inference with idempotency protection */
-  send(
-    conversationId: string,
-    content: string,
-    idempotencyKey: string,
-    options?: ConversationSendOptions,
-  ): Promise<ConversationSendReceipt>;
-  /** Abort and cancel ongoing streaming inference generation for a conversation */
-  cancel(conversationId: string): Promise<ConversationView>;
-
-  // 3. Streaming subscriptions and model metadata
-  /** Open async iterator subscription over conversation event stream */
-  follow(conversationId: string): Promise<ConversationSubscription>;
-  /** Subscribe to event notifications via callback, returning unsubscribe closure */
-  subscribe(conversationId: string, onEvent: (event: ConversationEvent) => void): () => void;
-  /** Query available model parameter options and defaults for current conversation */
-  modelOptions(): Promise<ConversationModelOptions>;
-}
-```
-
-#### `runs` — Standalone task execution, plans, and approvals
-
-```ts
-export interface AgentRunInput {
-  /** Target expert identifier */
-  agentId: string;
-  /** Directive goal describing the desired deliverable */
-  goal: string;
-  /** Bound secure workspace IDs (optional) */
-  workspaces?: string[];
-}
-
-export interface TeamRunInput {
-  /** Target collaborative team identifier */
-  teamId: string;
-  /** Directive goal describing collaborative team objective */
-  goal: string;
-  /** Bound secure workspace IDs (optional) */
-  workspaces?: string[];
-}
-
-export interface RunReceipt {
-  /** Unique task run execution identifier (UUID) */
-  run_id: string;
-  /** Initial task state (queued or running) */
-  status: "queued" | "running";
-}
-
-export interface RunView {
-  /** Unique task run execution identifier (UUID) */
-  run_id: string;
-  /** Current execution state */
-  status: "queued" | "running" | "waiting_input" | "succeeded" | "failed" | "cancelled";
-  /** Diagnostic error explanation on failure */
-  error?: string;
-}
-
-export interface RunResult {
-  /** Terminal execution state */
-  status: "succeeded" | "failed" | "cancelled";
-  /** Output outcome and deliverable payload */
-  output?: unknown;
-}
-
-export interface RunsSubclient {
-  // 1. Trigger batch tasks
-  /** Initiate standalone batch task execution with single agent expert */
-  agent(input: AgentRunInput): Promise<RunReceipt>;
-  /** Initiate collaborative multi-agent execution with expert team */
-  team(input: TeamRunInput): Promise<TeamRunReceipt>;
-
-  // 2. Execution monitoring and plans
-  /** Query current state snapshot and status metadata for a run */
-  get(runId: string): Promise<RunView>;
-  /** Retrieve decomposed execution plan and dependency topology for a run */
-  plan(runId: string): Promise<RunPlan>;
-  /** Retrieve final deliverables and output outcome for completed run */
-  result(runId: string): Promise<RunResult>;
-  /** Query timeline sequence of execution events emitted during run */
-  events(query: RunEventsQuery): Promise<RunEvent[]>;
-
-  // 3. Task intervention, approvals, and streaming
-  /** Cancel and terminate ongoing task execution run */
-  cancel(input: CancelRunInput): Promise<RunView>;
-  /** Dynamically steer ongoing execution (inject context or redirect workflow) */
-  steer(input: SteerRunInput): Promise<RunView>;
-  /** Submit operator decision for pending approvals (tool call or sensitive action) */
-  answerDecision(input: AnswerDecisionInput): Promise<RunView>;
-  /** Open real-time streaming subscription to run execution events */
-  follow(runId: string): Promise<EventSubscription>;
-}
-```
-
-#### `workspaces` — Local workspace registration and management
-
-```ts
-export interface WorkspaceView {
-  /** Assigned workspace identifier (UUID) */
-  workspace_id: string;
-  /** Canonicalized absolute local filesystem path */
-  path: string;
-  /** Unix timestamp in milliseconds when workspace was registered */
-  created_at: number;
-}
-
-export interface WorkspaceRevokeResult {
-  /** Revoked workspace identifier */
-  workspace_id: string;
-  /** Whether revocation completed successfully */
-  revoked: boolean;
-}
-
-export interface WorkspacesSubclient {
-  // 1. Query registered workspaces
-  /** Query all registered secure workspace views on the host */
-  list(): Promise<WorkspaceView[]>;
-
-  // 2. Register and canonicalize path as a secure workspace
-  /** Register and canonicalize a local filesystem path as a managed workspace */
-  create(path: string): Promise<WorkspaceView>;
-
-  // 3. Revoke workspace (soft delete reference without wiping disk content)
-  /** Revoke workspace registration (soft delete reference without removing files) */
-  revoke(workspaceId: string): Promise<WorkspaceRevokeResult>;
-}
-```
-
 #### `models` — Available model metadata discovery
 
 ```ts
@@ -922,6 +734,7 @@ Configuration field contract:
 | `host`, `port` | `127.0.0.1`, `0` | `ws` only: bind address and port; 0 lets the system assign one |
 | `dataDir` | Temporary directory | Data directory; created when omitted and removed by `close()` |
 | `mcpServers` | `{}` | Connectors registered at startup, either `command` or `url` shaped |
+| `authToken` | omitted | When set, the WS handshake and HTTP routes both check the token; unset means no check |
 | `configPath` | `<dataDir>/config.toml` | Config file path; values there rank below explicit options |
 
 `Harness` instance members:
@@ -956,6 +769,8 @@ export interface HostOptions {
   mcpServers?: Record<string, HostMcpServer>;
   /** Config file path; defaults to `<dataDir>/config.toml` */
   configPath?: string;
+  /** When set, the WS handshake and HTTP routes both check this token */
+  authToken?: string;
 }
 
 export interface HostHandle {
@@ -1208,7 +1023,7 @@ In-memory skill byte retrieval patterns are documented in [TypeScript SDK Exampl
 4. **Incremental write behavior**: Materialization writes incrementally without deleting existing files in the target directory. When upgrading versions, export to a new directory or clean the target folder first.
 5. **Decoupled binary transfer**: `pack.skills` contains metadata references only; binaries are retrieved on demand via `skill/files` and `skill/file`. To relocate to another host, copy the entire materialized `skills/` directory.
 
-#### Connector classification (since `fp-23` / `pack_format 5`)
+#### Connector classification (since `fp-24` / `pack_format 5`)
 
 From `pack_format 5`, each entry of `pack.connectors[]` also carries the classification the market declares, in the same shape as the pack's top-level `tags` / `category_id`:
 
@@ -1243,87 +1058,12 @@ export function httpRouteTable(): Record<string, HttpRouteInfo>;
 
 HTTP modes, transport selection criteria, and direct HTTP invocation patterns are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §4.1.
 
-- Public HTTP endpoints map **57 / 84** protocol methods;
+- Public HTTP endpoints map **51 / 64** protocol methods;
 - Stateful real-time streaming methods (such as `follow`) and privileged local administrative operations are excluded from HTTP bindings.
 
-### 5.2 Approval decision CAS optimistic concurrency control
+## 6. Production retry strategies and fault recovery
 
-When an execution pauses awaiting user approval (`waiting_input`), callers submit decisions via `runs.answerDecision`:
-
-```ts
-export interface AnswerDecisionInput {
-  /** Unique task run identifier (UUID) */
-  runId: string;
-  /** Step identifier that requested operator decision */
-  stepId: string;
-  /** Execution attempt identifier that requested decision */
-  attemptId: string;
-  /** Human or policy decision answer payload */
-  answer: string;
-  /** Run execution version token for CAS optimistic concurrency check */
-  expectedExecutionVersion: number;
-  /** Step version token for CAS validation */
-  expectedStepVersion: number;
-  /** Attempt version token for CAS validation */
-  expectedAttemptVersion: number;
-}
-```
-
-All three `expected*Version` tokens are strictly enforced. Version mismatches reject immediately with a `conflict` status. Decision approval belongs to the application above; the protocol only defines the three `expected*Version` guard fields.
-
----
-
-## 6. Event streaming model and catch-up mechanism
-
-### 6.1 Conversation event discriminated union (ConversationEventType)
-
-Live conversation event streams deliver 9 discriminated union types:
-
-| Event type | Operational trigger | Standard decoded kind |
-| --- | --- | --- |
-| `message.created` | New message committed to persistent database | `message.created` |
-| `message.delta` | Streaming token delta emitted by model | `message.delta` |
-| `message.thinking` | Streaming reasoning thought delta | `message.thinking` |
-| `message.tips` | Runtime tips and warning advisories | `message.tips` |
-| `message.tool` | Tool invocation lifecycle transitions | `message.tool` |
-| `message.error` | Terminal turn error payload | `message.error` |
-| `message.activity` | Interactive turn actions and completion marks | `message.activity` |
-| `turn.status` | Execution turn state transition | `turn.status` |
-| `context.usage` | Context token usage and billing statistics | `context.usage` |
-
-### 6.2 sequence number semantics
-
-- Every downstream event carries a connection-local strictly increasing integer `sequence`;
-- When the client detects `currentSequence > lastSeenSequence + 1`, a network gap is identified, triggering catch-up logic;
-- Client subscription instances automatically discard duplicated sequence numbers locally.
-
-### 6.3 Disconnection detection and incremental catch-up strategies
-
-| Subscription domain | Server signal | Catch-up mechanism | Client entrypoint |
-| --- | --- | --- | --- |
-| Conversation streams | `conversation/resync-required` | Refetches transcript messages to rebuild state | Subscribe via `follow()`, listen via `onBackfill` |
-| Task runs | `run/resync-required` | Replays events from last contiguous cursor sequence | Handled automatically by `follow()`; manual replay via `client.runs.events({ afterSequence })` |
-
-```ts
-export interface ConversationSubscription {
-  /** Register callback for real-time incremental turn events (text delta, thinking, tool calls) */
-  onEvent(listener: (event: ConversationEvent) => void): () => void;
-  /** Register callback invoked when reconnect backfill snapshot is fetched after gap detection */
-  onBackfill(listener: (snapshot: ConversationMessagesPage) => void): () => void;
-  /** Register callback for transport and streaming channel errors */
-  onError(listener: (error: unknown) => void): () => void;
-  /** Close subscription channel and release underlying listeners */
-  close(): void;
-}
-```
-
-Streaming subscriptions belong to the application above; this reference only defines protocol types such as `ConversationEventType` for reuse.
-
----
-
-## 7. Production retry strategies and fault recovery
-
-### 7.1 Exponential backoff retry (withRetry)
+### 6.1 Exponential backoff retry (withRetry)
 
 `@flowy-agent-store/client` includes a production-grade exponential backoff execution utility:
 
@@ -1355,15 +1095,15 @@ export function withRetry<T>(fn: () => Promise<T>, options?: RetryOptions): Prom
 
 Production error classification and retry workflows are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §4.3.
 
-### 7.2 Idempotency guarantees and retry safety boundaries
+### 6.2 Idempotency guarantees and retry safety boundaries
 
-- **Non-idempotent write boundaries**: Sending conversation prompts (`conversations.send`) requires an explicit UUID `idempotencyKey`; identical keys deduplicate safely without duplicate inference.
-- **Mutex lock contention**: Distinct processes sharing a `dataDir` trigger immediate fast-fail lock rejections; do not blindly retry without directory isolation.
+- **Write safety boundary**: install, update, and import act on explicit inputs; before retrying, check whether the previous attempt landed (`install/status`, `import/get`) so a retry cannot leave a duplicate snapshot.
+- **Exclusive data directory**: one data directory belongs to one host instance; allocate isolated paths before retrying a start.
 - **Permanent failure termination**: Non-retryable errors (`retryable: false`), such as policy rejections, version mismatches (`conflict`), and validation failures terminate immediately without burning retry budgets.
 
 ---
 
-## 8. MCP connector declaration specification
+## 7. MCP connector declaration specification
 
 Physical file locations for MCP connector definitions:
 
@@ -1376,7 +1116,7 @@ Sensitive parameters are mapped to `secret:<KEY>` references during ingestion, p
 
 ---
 
-## 9. References and related documentation
+## 8. References and related documentation
 
 - Integration recipes and practical code: [TypeScript SDK cookbook](/en-US/docs/examples-sdk).
 - Host runtime configuration schema: [Configuration](/en-US/docs/configuration).

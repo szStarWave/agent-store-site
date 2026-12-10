@@ -14,6 +14,7 @@ npx @flowy-agent-store/runtime-node --host 127.0.0.1 --port 8787 --data-dir .age
 | `--port <n>` | 监听端口；`0` 表示由系统分配 | `8787` |
 | `--data-dir <dir>` | 数据目录 | 配置文件或 `.agent-store` |
 | `--config <file>` | 配置文件路径 | 数据目录旁的 `config.toml`，否则配置目录下的同名文件 |
+| `--auth-token <token>` | 启用鉴权；建议改用 `FLOWY_AGENT_STORE_AUTH_TOKEN` | 无 |
 | `--mcp-servers <file>` | 连接器声明文件 | `[mcp] file` 或与 `config.toml` 同目录的 `mcp.json` |
 
 连接器声明文件是 JSON 对象，键为连接器 id，值为连接器配置：
@@ -30,7 +31,7 @@ npx @flowy-agent-store/runtime-node --host 127.0.0.1 --port 8787 --data-dir .age
 绑定成功后向 stdout 输出单行 JSON：
 
 ```json
-{"agent_store":"listening","runtime":"node","auth":"disabled-local","host":"127.0.0.1","port":8787,"protocol_version":"fp-23","url":"http://127.0.0.1:8787/"}
+{"agent_store":"listening","runtime":"node","auth":"disabled-local","host":"127.0.0.1","port":8787,"protocol_version":"fp-24","url":"http://127.0.0.1:8787/"}
 ```
 
 调用方以包含 `agent_store: "listening"` 的行为就绪信号，读取其中的 `port` 与 `protocol_version`。`protocol_version` 需与客户端严格相等，不等时握手失败。

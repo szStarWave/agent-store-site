@@ -48,6 +48,7 @@ source = "https://example.com/wb-market/connectors/index.json"
 | `transport` | 字符串 | 由入口决定 | `memory` 进程内直调；`ws` 绑定回环地址 |
 | `host` | 字符串 | `127.0.0.1` | 绑定地址，仅 `ws` |
 | `port` | 整数 | `0` | 监听端口，`0` 表示由系统分配 |
+| `auth_token` | 字符串 | 无 | 设置后 WS 握手与 HTTP 路由都校验该令牌，缺省不校验 |
 
 ### `[mcp]`
 
@@ -122,6 +123,7 @@ source = "https://example.com/wb-market/connectors/index.json"
 | `--host` | 配置文件或 `127.0.0.1` | 绑定地址 |
 | `--port` | 配置文件或 `8787` | 监听端口 |
 | `--data-dir` | 配置文件或 `.agent-store` | 数据目录 |
+| `--auth-token` | 无 | 启用鉴权；建议改用 `FLOWY_AGENT_STORE_AUTH_TOKEN`，避免令牌出现在进程列表 |
 | `--config` | 数据目录旁的 `config.toml`，否则配置目录下的同名文件 | 配置文件路径 |
 | `--mcp-servers` | `[mcp] file` 或与 `config.toml` 同目录的 `mcp.json` | 连接器声明文件 |
 
@@ -148,7 +150,7 @@ source = "https://example.com/wb-market/connectors/index.json"
 
 ## 7. 环境变量与边界
 
-宿主不读取其它环境变量开关。stdio 连接器继承父进程环境，并叠加凭据库中的键值。模型供应商、记忆蒸馏、工具域裁剪与连接器代理策略属于上层应用，出现对应配置表时只记录 warning。
+宿主只读取 `FLOWY_AGENT_STORE_CONFIG_DIR` 与 `FLOWY_AGENT_STORE_AUTH_TOKEN` 两个变量，前者覆盖配置目录，后者作为 CLI 的鉴权令牌。stdio 连接器继承父进程环境，并叠加凭据库中的键值。模型供应商、记忆蒸馏、工具域裁剪与连接器代理策略属于上层应用，出现对应配置表时只记录 warning。
 
 ---
 

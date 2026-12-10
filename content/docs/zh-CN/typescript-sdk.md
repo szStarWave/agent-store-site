@@ -11,7 +11,7 @@ Flowy Agent Store 提供四个分层的官方 TypeScript 软件包，可在 Node
 
 四个包按集成场景组合：只需要类型契约时引入 `protocol`；连接已经运行的外部实例时使用 `client`；由当前进程托管宿主时使用 `runtime-node` 或 `sdk` 的 `launchHarness`。
 
-> **宿主能力边界**：`@flowy-agent-store/runtime-node` 提供资产、市场、连接器、凭据与导出能力。`conversations`、`runs`、`workspaces` 这些子客户端的协议定义保留在 `client` 中，当前宿主未实现这些方法，调用返回 `unsupported_operation`。会话编排与模型调用由上层应用提供。
+> **宿主能力边界**：`@flowy-agent-store/runtime-node` 提供资产、市场、连接器、凭据与导出能力。`fp-24` 起 `client` 只保留宿主实现的面（`store`、`connectors`、`skills`、`agents`、`teams`、`models`），会话编排与模型调用由上层应用提供。
 
 完整场景应用范例请参阅配套的 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk)。
 
@@ -46,7 +46,7 @@ npm install @flowy-agent-store/protocol
 
 | 导出符号 | 类型定义与用途 |
 | --- | --- |
-| `APP_SERVER_PROTOCOL_VERSION` | 协议指纹常量（当前值为 `"fp-23"`）。建连握手时执行全等校验，跨版本不兼容 |
+| `APP_SERVER_PROTOCOL_VERSION` | 协议指纹常量（当前值为 `"fp-24"`）。建连握手时执行全等校验，跨版本不兼容 |
 | `InitializeRequest` / `InitializeResult` | 协议初始化握手载荷（交换协议版本、客户端标识及服务端能力集） |
 | `ClientInfo` / `ClientCapabilities` | 客户端身份声明（名称、版本）与能力声明（`events`、`approvals`、`team_runtime`） |
 | `StoreList` / `StoreItem` / `StoreInstallResult` | 统一资源商店目录结构与安装回执模型 |
@@ -57,7 +57,6 @@ npm install @flowy-agent-store/protocol
 | `ExpertPack` / `ExpertPersona` / `ExpertAssetRef` | 专家导出契约（`pack_format 5`：persona、技能与资产引用、展示元数据、连接器分类） |
 | `ConnectorSummary` / `ConnectorDetail` / `ConnectorStatusView` | 连接器目录视图、运行时连通性与探测结果 |
 | `ConnectorRegistration` / `ConnectorCredential` | 动态 MCP 连接器注册配置与凭据表单状态 |
-| `ConversationView` / `ConversationMessage` / `ConversationEvent` | 会话视图、历史消息结构及流式增量事件模型 |
 | `RunReceipt` / `RunView` / `RunResult` / `RunEvent` | 批处理任务生命周期模型与决策事件 |
 | `ServerNotification` / `WireError` | 服务端下行推送通知与标准化错误传输载荷 |
 | `LocalizedText` / `LocalizedLang` | 多语言展示元数据契约（`{ en?, zh? }`）与语种枚举（`"zh"` \| `"en"`） |
@@ -288,6 +287,8 @@ export interface SkillsSubclient {
 
 #### `connectors` — 连接器管理、动态注册与工具代理
 
+`connector/status` 与 `connector/get` 返回 `status`、`tool_count`、`last_error`、`last_checked_at`。后三项在首次探测前为 `null`，`connector/test` 成功与失败都会刷新。
+
 ```ts
 export interface ConnectorSummary {
   /** 连接器唯一实例标识（UUID） */
@@ -303,7 +304,7 @@ export interface ConnectorSummary {
   /** 当前是否已启用 */
   enabled: boolean;
   /**
-   * 本地化展示标签（`fp-23`）。来源二选一：市场索引行，或已安装组件的声明。
+   * 本地化展示标签（`fp-24`）。来源二选一：市场索引行，或已安装组件的声明。
    * 两者都没有时键缺省 —— 空数组不等于“没有标签”，它说的是“声明过、但是空的”。
    */
   tags?: LocalizedText[] | null;
@@ -521,195 +522,6 @@ export interface StoreMatch {
 | **提示词来源** | 技能与连接器条目的 `quick_prompts` 取自市场索引行的 `examples_zh` / `examples_en`（该类条目不包含 `plugin.json`）；专家与专家团条目取自 `plugin.json` 中的 `quickPrompts`。条目未声明提示词时该键为空数组 `[]`，客户端不应渲染提示词行。 |
 | **反模式** | ❌ **禁止在 `input` 等高频事件中调用未传入 `items` 的 `search()`**：否则每次击键均引发全量磁盘读取与 DB 查询；传入预取数组后调用退化为纯内存过滤，方可安全内嵌于事件中。<br>❌ **禁止依据 `search()` 返回空数组断定目录无条目**：冷启动阶段必须先检查 `marketsPending` 标志。<br>❌ **禁止将 `ranges` 跨字段混用**：偏移量严格绑定至对应 `field` 的原文字符串，应用于其他文本必然导致错位或乱码。 |
 
-#### `conversations` — 会话创建、模型配置与交互
-
-```ts
-export interface ConversationCreateInput {
-  /** 会话初始名称或标题 */
-  name: string;
-  /** 关联绑定的专家或团队唯一标识（可选） */
-  expertId?: string;
-  /** 自定义覆盖的模型标识（可选） */
-  model?: string;
-}
-
-export interface ConversationView {
-  /** 会话全局唯一标识符 (UUID) */
-  conversation_id: string;
-  /** 会话显示标题 */
-  name: string;
-  /** 当前会话是否正在流式生成或执行任务 */
-  is_processing: boolean;
-  /** 会话创建时的 Unix 毫秒时间戳 */
-  created_at: number;
-  /** 会话最近一次活动更新的 Unix 毫秒时间戳 */
-  updated_at: number;
-}
-
-export interface ConversationUpdateInput {
-  /** 更新后的会话名称（可选） */
-  name?: string;
-  /** 更新后的关联模型参数（可选） */
-  model?: string;
-}
-
-export interface ConversationSendOptions {
-  /** 单轮交互中动态注入的技能或专家实体引用 */
-  mentions?: Array<{ kind: "skill" | "agent"; id: string }>;
-  /** 附加到本轮交互中的工作区文件绝对路径列表 */
-  attachments?: string[];
-}
-
-export interface ConversationSendReceipt {
-  /** 消息是否成功被服务端持久化排队并受理 */
-  accepted: boolean;
-  /** 服务端分配的单调连续消息序号 (sequence) */
-  sequence: number;
-}
-
-export interface ConversationsSubclient {
-  // 1. 会话生命周期
-  /** 创建新的交互会话并初始化上下文 */
-  create(input: ConversationCreateInput): Promise<ConversationView>;
-  /** 获取指定会话的当前视图快照（包含模型配置与状态） */
-  get(conversationId: string): Promise<ConversationView>;
-  /** 列出最近的会话列表（支持指定分页数量上限） */
-  list(limit?: number): Promise<ConversationView[]>;
-  /** 更新会话元数据（如会话标题、关联模型配置） */
-  update(conversationId: string, input: ConversationUpdateInput): Promise<ConversationView>;
-  /** 软删除指定会话 */
-  delete(conversationId: string): Promise<{ conversation_id: string; deleted: boolean }>;
-
-  // 2. 消息流与交互发送
-  /** 分页拉取指定会话的历史消息列表 */
-  messages(query: ConversationMessagesQuery): Promise<ConversationMessagesPage>;
-  /** 向会话发送用户消息并触发模型推理（需传入幂等键保障重试安全） */
-  send(
-    conversationId: string,
-    content: string,
-    idempotencyKey: string,
-    options?: ConversationSendOptions,
-  ): Promise<ConversationSendReceipt>;
-  /** 中断并取消指定会话当前正在执行的流式生成任务 */
-  cancel(conversationId: string): Promise<ConversationView>;
-
-  // 3. 流式订阅与模型元数据
-  /** 打开会话事件流的异步迭代器订阅对象（用于 for-await 遍历） */
-  follow(conversationId: string): Promise<ConversationSubscription>;
-  /** 注册会话事件下行回调监听，返回退订闭包函数 */
-  subscribe(conversationId: string, onEvent: (event: ConversationEvent) => void): () => void;
-  /** 查询当前会话可用的模型参数配置项与默认值 */
-  modelOptions(): Promise<ConversationModelOptions>;
-}
-```
-
-#### `runs` — 独立任务批处理、计划与审批
-
-```ts
-export interface AgentRunInput {
-  /** 目标专家的唯一标识 */
-  agentId: string;
-  /** 本次独立运行需要完成的总体目标指令 */
-  goal: string;
-  /** 挂载的安全工作区 ID 列表（可选） */
-  workspaces?: string[];
-}
-
-export interface TeamRunInput {
-  /** 目标专家团队的唯一标识 */
-  teamId: string;
-  /** 本次多智能体协同运行的总体目标指令 */
-  goal: string;
-  /** 挂载的安全工作区 ID 列表（可选） */
-  workspaces?: string[];
-}
-
-export interface RunReceipt {
-  /** 批处理任务运行唯一标识 (UUID) */
-  run_id: string;
-  /** 初始状态（queued 或 running） */
-  status: "queued" | "running";
-}
-
-export interface RunView {
-  /** 任务运行唯一标识 (UUID) */
-  run_id: string;
-  /** 任务当前生命周期状态 */
-  status: "queued" | "running" | "waiting_input" | "succeeded" | "failed" | "cancelled";
-  /** 失败终止时的错误详情说明 */
-  error?: string;
-}
-
-export interface RunResult {
-  /** 任务最终终态 */
-  status: "succeeded" | "failed" | "cancelled";
-  /** 任务执行交付物或最终产出结果对象 */
-  output?: unknown;
-}
-
-export interface RunsSubclient {
-  // 1. 触发任务执行
-  /** 发起单专家（Agent）独立批处理任务运行 */
-  agent(input: AgentRunInput): Promise<RunReceipt>;
-  /** 发起专家团队（Team）多智能体协同任务运行 */
-  team(input: TeamRunInput): Promise<TeamRunReceipt>;
-
-  // 2. 状态监控与执行计划
-  /** 获取任务运行的当前状态快照与基本信息 */
-  get(runId: string): Promise<RunView>;
-  /** 获取任务的执行计划（包含各步骤分解与依赖拓扑） */
-  plan(runId: string): Promise<RunPlan>;
-  /** 获取已完结任务的最终产出结果与交付物 */
-  result(runId: string): Promise<RunResult>;
-  /** 查询任务执行期间产生的时间线事件序列 */
-  events(query: RunEventsQuery): Promise<RunEvent[]>;
-
-  // 3. 任务干预、审批提交与流式追踪
-  /** 取消并终止正在执行的任务运行 */
-  cancel(input: CancelRunInput): Promise<RunView>;
-  /** 动态干预与引导正在运行的任务（注入上下文或重定向方向） */
-  steer(input: SteerRunInput): Promise<RunView>;
-  /** 提交对待决决策项（如工具调用审批、高危操作授权）的人工答复 */
-  answerDecision(input: AnswerDecisionInput): Promise<RunView>;
-  /** 开启任务事件流的实时异步流式订阅 */
-  follow(runId: string): Promise<EventSubscription>;
-}
-```
-
-#### `workspaces` — 本地工作区注册与权限管理
-
-```ts
-export interface WorkspaceView {
-  /** 工作区唯一分配标识 (UUID) */
-  workspace_id: string;
-  /** 经规范化解析后的本地物理目录绝对路径 */
-  path: string;
-  /** 工作区登记注册的 Unix 毫秒时间戳 */
-  created_at: number;
-}
-
-export interface WorkspaceRevokeResult {
-  /** 已注销的工作区唯一标识 */
-  workspace_id: string;
-  /** 是否注销成功 */
-  revoked: boolean;
-}
-
-export interface WorkspacesSubclient {
-  // 1. 查询当前已登记的工作区列表
-  /** 查询当前宿主中已登记的所有安全工作区视图 */
-  list(): Promise<WorkspaceView[]>;
-
-  // 2. 注册并规范化物理路径为安全工作区
-  /** 将本地物理目录路径登记并规范化为受控工作区 */
-  create(path: string): Promise<WorkspaceView>;
-
-  // 3. 注销工作区（软删除引用，不物理清空磁盘文件）
-  /** 注销指定工作区的登记记录（软注销，不删除物理磁盘文件） */
-  revoke(workspaceId: string): Promise<WorkspaceRevokeResult>;
-}
-```
-
 #### `models` — 可用模型元数据检索
 
 ```ts
@@ -921,6 +733,7 @@ export interface Harness extends AppServerClient {
 | `host`、`port` | `127.0.0.1`、`0` | 仅 `ws`：绑定地址与端口，端口 0 表示由系统分配 |
 | `dataDir` | 临时目录 | 数据目录；未指定时创建临时目录，`close()` 时删除 |
 | `mcpServers` | `{}` | 启动时注册的连接器，支持 `command` 与 `url` 两种形态 |
+| `authToken` | 省略 | 设置后 WS 握手与 HTTP 路由都校验该令牌，缺省不校验 |
 | `configPath` | `<dataDir>/config.toml` | 配置文件路径，文件中的值低于显式参数 |
 
 `Harness` 实例成员构成：
@@ -955,6 +768,8 @@ export interface HostOptions {
   mcpServers?: Record<string, HostMcpServer>;
   /** 配置文件路径；缺省读 `<dataDir>/config.toml` */
   configPath?: string;
+  /** 设置后 WS 握手与 HTTP 路由都校验该令牌；缺省不校验 */
+  authToken?: string;
 }
 
 export interface HostHandle {
@@ -1203,7 +1018,7 @@ export function readSkillFile(
 4. **增量写入特性**：物化导出采用增量写入，不会清理目标目录中既有的无关文件。版本升级重新导出时，建议指定新目录或预先清空目标路径。
 5. **按需流式拉取**：`pack.skills` 仅包含元数据引用，具体二进制由 SDK 通过 `skill/files` 与 `skill/file` 流式拉取。跨环境迁移时需完整携带物化后的 `skills/` 目录。
 
-#### 连接器分类（`fp-23` / `pack_format 5` 起随包导出）
+#### 连接器分类（`fp-24` / `pack_format 5` 起随包导出）
 
 `pack_format 5` 起 `pack.connectors[]` 的每一项也携带市场声明的分类，与顶层 `tags` / `category_id` 同形：
 
@@ -1238,87 +1053,12 @@ export function httpRouteTable(): Record<string, HttpRouteInfo>;
 
 HTTP 模式与 WebSocket 选型及直连示例请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §4.1。
 
-- 公共 HTTP 接口覆盖 **57 / 84** 个协议方法；
+- 公共 HTTP 接口覆盖 **51 / 64** 个协议方法；
 - 需保持持续双向通信的实时流式推送方法（如 `follow`）以及宿主本地特权接口不在 HTTP 中开放。
 
-### 5.2 审批决策 CAS 乐观并发控制
+## 6. 生产重试策略与故障恢复
 
-当异步任务执行进入等待决策状态（`waiting_input`）时，调用方通过 `runs.answerDecision` 提交结构化决策：
-
-```ts
-export interface AnswerDecisionInput {
-  /** 关联的任务运行唯一标识 (UUID) */
-  runId: string;
-  /** 产生待决决策的步骤唯一标识 */
-  stepId: string;
-  /** 产生待决决策的执行尝试唯一标识 */
-  attemptId: string;
-  /** 提交的人工或策略决策答复内容 */
-  answer: string;
-  /** 任务运行执行版本乐观锁校验值（CAS 防止并发冲突） */
-  expectedExecutionVersion: number;
-  /** 步骤版本乐观锁校验值 */
-  expectedStepVersion: number;
-  /** 尝试版本乐观锁校验值 */
-  expectedAttemptVersion: number;
-}
-```
-
-必须完整传入三个 `expected*Version` 乐观并发校验字段，版本不匹配时服务端快速返回 `conflict` 拒绝写入。决策审批由上层应用实现，协议只定义三个 `expected*Version` 校验字段。
-
----
-
-## 6. 事件流模型与断网追平机制
-
-### 6.1 会话事件联合枚举（`ConversationEventType`）
-
-实时会话流包含 9 种结构化联合类型：
-
-| 事件枚举 | 触发场景 | 解码后标准 kind 标识 |
-| --- | --- | --- |
-| `message.created` | 会话消息完成入库与持久化 | `message.created` |
-| `message.delta` | 模型流式文本输出增量 | `message.delta` |
-| `message.thinking` | 推理思考块输出增量 | `message.thinking` |
-| `message.tips` | 运行状态提示与警告 | `message.tips` |
-| `message.tool` | 工具调用状态转换（调用、完成、异常） | `message.tool` |
-| `message.error` | 轮次终态异常报错 | `message.error` |
-| `message.activity` | 交互式动作与轮次结束标识 | `message.activity` |
-| `turn.status` | 轮次流转生命周期变更 | `turn.status` |
-| `context.usage` | 会话上下文与 Token 计费统计 | `context.usage` |
-
-### 6.2 `sequence` 连续序号语义
-
-- 每一个下行事件携带连接局部的单调自增连续整数 `sequence`；
-- 当客户端检测到 `currentSequence > lastSeenSequence + 1` 时，判定发生了底层丢包，触发重同步追平流程；
-- 客户端订阅实现自动针对重复 `sequence` 执行本地静默去重。
-
-### 6.3 断网检测与增量追平策略
-
-| 订阅类型 | 服务端失步通知 | 客户端追平实现 | 核心调用接口 |
-| --- | --- | --- | --- |
-| 会话流（Conversation） | `conversation/resync-required` | 拉取全量历史消息重建视图 | `follow()` 订阅后监听 `onBackfill` 回调 |
-| 任务流（Run） | `run/resync-required` | 基于最后连续序号游标向后重放 | `follow()` 自动调度；手动调用 `client.runs.events({ afterSequence })` |
-
-```ts
-export interface ConversationSubscription {
-  /** 注册下行实时会话增量事件回调（文本 delta、思考块、工具调用等） */
-  onEvent(listener: (event: ConversationEvent) => void): () => void;
-  /** 注册底层丢包失步时的全量历史消息回补快照监听回调 */
-  onBackfill(listener: (snapshot: ConversationMessagesPage) => void): () => void;
-  /** 注册流式通道连接与协议异常监听回调 */
-  onError(listener: (error: unknown) => void): () => void;
-  /** 主动关闭长连接事件订阅并释放通道底层监听器 */
-  close(): void;
-}
-```
-
-会话流式订阅由上层应用实现；本文只定义 `ConversationEventType` 等协议类型，供上层复用。
-
----
-
-## 7. 生产重试策略与故障恢复
-
-### 7.1 指数退避重试（`withRetry`）
+### 6.1 指数退避重试（`withRetry`）
 
 `@flowy-agent-store/client` 内置提供符合分布式规范的指数退避重试执行器：
 
@@ -1350,15 +1090,15 @@ export function withRetry<T>(fn: () => Promise<T>, options?: RetryOptions): Prom
 
 生产环境错误分流与重试实战请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §4.3。
 
-### 7.2 幂等性保障与重试安全边界
+### 6.2 幂等性保障与重试安全边界
 
-- **非幂等写操作安全边界**：向会话发送消息（`conversations.send`）必须显式传递 UUID 形式的 `idempotencyKey`，相同键重复投递不触发二次执行；
-- **排他锁冲突处理**：相同 `dataDir` 具有单进程互斥锁，冲突时立即快速失败，禁止在无隔离保护下直接重试启动；
+- **写操作安全边界**：安装、更新与导入按显式参数执行，重试前先确认上一次是否已落地（`install/status`、`import/get`），避免重复安装生成多余快照；
+- **数据目录独占**：一个数据目录对应一个宿主实例，多实例场景先分配独立路径再重试启动；
 - **状态不一致规避**：对返回不可重试（`retryable: false`）的策略拒绝、版本冲突（`conflict`）与参数错误，重试器将直接终止抛出。
 
 ---
 
-## 8. MCP 连接器声明规范
+## 7. MCP 连接器声明规范
 
 连接器在运行时的物理声明路径与位置规范：
 
@@ -1371,7 +1111,7 @@ export function withRetry<T>(fn: () => Promise<T>, options?: RetryOptions): Prom
 
 ---
 
-## 9. 参考资源与相关文档
+## 8. 参考资源与相关文档
 
 - 业务实战与开箱即用代码：[TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk)。
 - 运行时底层配置参考：[配置文件说明](/zh-CN/docs/configuration)。

@@ -48,6 +48,7 @@ source = "https://example.com/wb-market/connectors/index.json"
 | `transport` | string | decided by the entry point | `memory` calls the method table in process; `ws` binds a loopback address |
 | `host` | string | `127.0.0.1` | Bind address, `ws` only |
 | `port` | integer | `0` | Listening port; `0` lets the system assign one |
+| `auth_token` | string | none | When set, the WS handshake and HTTP routes both check the token |
 
 ### `[mcp]`
 
@@ -122,6 +123,7 @@ Options of the standalone `flowy-agent-store-node`; see the [command line page](
 | `--host` | config file or `127.0.0.1` | Bind address |
 | `--port` | config file or `8787` | Listening port |
 | `--data-dir` | config file or `.agent-store` | Data directory |
+| `--auth-token` | none | Enables auth; prefer `FLOWY_AGENT_STORE_AUTH_TOKEN` so the token stays out of the process list |
 | `--config` | `config.toml` beside the data directory, else the one in the config directory | Config file path |
 | `--mcp-servers` | `[mcp] file`, or `mcp.json` beside `config.toml` | Connector declaration file |
 
@@ -148,7 +150,7 @@ The config directory holds user configuration; the data directory holds state an
 
 ## 7. Environment variables and boundaries
 
-The host reads no other environment switches. stdio connectors inherit the parent environment with credential values layered on top. Model providers, memory distillation, tool-domain trimming, and connector proxy policy belong to the application; tables for them are reported as warnings.
+The host reads two variables, `FLOWY_AGENT_STORE_CONFIG_DIR` for the config directory and `FLOWY_AGENT_STORE_AUTH_TOKEN` as the CLI's auth token. stdio connectors inherit the parent environment with credential values layered on top. Model providers, memory distillation, tool-domain trimming, and connector proxy policy belong to the application; tables for them are reported as warnings.
 
 ---
 

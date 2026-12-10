@@ -14,6 +14,7 @@ npx @flowy-agent-store/runtime-node --host 127.0.0.1 --port 8787 --data-dir .age
 | `--port <n>` | Listening port; `0` lets the system assign one | `8787` |
 | `--data-dir <dir>` | Data directory | config file or `.agent-store` |
 | `--config <file>` | Config file path | `config.toml` beside the data directory, else the one in the config directory |
+| `--auth-token <token>` | Enables auth; prefer `FLOWY_AGENT_STORE_AUTH_TOKEN` | none |
 | `--mcp-servers <file>` | Connector declaration file | `[mcp] file`, or `mcp.json` beside `config.toml` |
 
 The declaration file is a JSON object keyed by connector id:
@@ -30,7 +31,7 @@ The declaration file is a JSON object keyed by connector id:
 Once the port is bound, the host writes one JSON line to stdout:
 
 ```json
-{"agent_store":"listening","runtime":"node","auth":"disabled-local","host":"127.0.0.1","port":8787,"protocol_version":"fp-23","url":"http://127.0.0.1:8787/"}
+{"agent_store":"listening","runtime":"node","auth":"disabled-local","host":"127.0.0.1","port":8787,"protocol_version":"fp-24","url":"http://127.0.0.1:8787/"}
 ```
 
 A caller treats the line containing `agent_store: "listening"` as the readiness signal and reads `port` and `protocol_version` from it. The fingerprint must match the client exactly; a mismatch fails the handshake.

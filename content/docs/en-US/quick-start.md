@@ -39,7 +39,7 @@ const items = await harness.store.list();
 const experts = await harness.store.search("", { kind: "agent" });
 ```
 
-`launchHarness()` uses the **in-memory transport** by default: the SDK calls the host's method table directly and binds no port. The handshake follows the `fp-23` fingerprint, so `harness` is a connected `AppServerClient`.
+`launchHarness()` uses the **in-memory transport** by default: the SDK calls the host's method table directly and binds no port. The handshake follows the `fp-24` fingerprint, so `harness` is a connected `AppServerClient`.
 
 ---
 

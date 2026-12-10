@@ -39,7 +39,7 @@ const items = await harness.store.list();
 const experts = await harness.store.search("", { kind: "agent" });
 ```
 
-`launchHarness()` 默认使用 **in-memory transport**：SDK 直接调用宿主的方法表，不建监听端口。握手遵循 `fp-23` 协议指纹，`harness` 就是一个已连接的 `AppServerClient`。
+`launchHarness()` 默认使用 **in-memory transport**：SDK 直接调用宿主的方法表，不建监听端口。握手遵循 `fp-24` 协议指纹，`harness` 就是一个已连接的 `AppServerClient`。
 
 ---
 
