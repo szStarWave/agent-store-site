@@ -85,7 +85,7 @@ export function isRetryableTransportError(error: unknown): boolean;
 export function formatError(error: unknown): string;
 ```
 
-Complete fault classification and exponential backoff retry patterns are detailed in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §6.3.
+Complete fault classification and exponential backoff retry patterns are detailed in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §4.3.
 
 ---
 
@@ -125,7 +125,7 @@ export interface WebSocketTransportOptions {
 }
 ```
 
-Client initialization and connection lifecycle patterns are detailed in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §6.1.
+Client initialization and connection lifecycle patterns are detailed in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §4.1.
 
 ### 3.2 Top-level client methods
 
@@ -410,7 +410,7 @@ export interface ConnectorAuthState {
 }
 ```
 
-Upgrading from `fp-16`: change `summary.auth_mode` to `summary.auth_transport` (display only), and decide whether to offer an authorization entry point from `status` instead. Complete connector credential forms and OAuth workflows are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §4.5 and §4.7.
+Upgrading from `fp-16`: change `summary.auth_mode` to `summary.auth_transport` (display only), and decide whether to offer an authorization entry point from `status` instead. Complete connector credential forms and OAuth workflows are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §2.5 and §2.7.
 
 #### `store` — Marketplace comprehensive lifecycle
 
@@ -972,7 +972,7 @@ export function startHost(options?: HostOptions): Promise<HostHandle>;
 export function launchHarness(options: HarnessOptions): Promise<Harness>;
 ```
 
-Lifecycle patterns for starting and releasing a host are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §1 and §6.2.1.
+Lifecycle patterns for starting and releasing a host are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §1 and §4.2.1.
 
 ### 4.4 Export helper utilities
 
@@ -1044,7 +1044,7 @@ export interface ExportResult {
 }
 ```
 
-Complete export and materialization patterns are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §5.2.
+Complete export and materialization patterns are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §3.1.
 
 Materialized assets adhere to the following standard directory tree layout:
 - `expert-pack.json`: Complete serialized `ExpertPack` specification (including `pack_format`, metadata, and dependency lists);
@@ -1098,7 +1098,7 @@ const result = await exportTeam(client, "wb-stock-partner-team-team", "./exporte
 - installed with `update_available` → runs `store.update()` (new snapshot installs before the old one is released), then exports;
 - the market changed content **without bumping `version`** → `update_available` is false and this option does nothing; the publisher must bump `version`, otherwise the immutable-snapshot digest conflict rejects the import (uninstall/reinstall does not help).
 
-Team export and materialization workflows are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §5.2.
+Team export and materialization workflows are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §3.1.
 
 ```text
 ./dist/stock-partner-team/
@@ -1159,7 +1159,7 @@ export interface ExpertPack {
 }
 ```
 
-Category and tag inspection patterns are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §5.2.2.
+Category and tag inspection patterns are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §3.1.2.
 
 #### Skill bytes only, without writing a directory
 
@@ -1180,7 +1180,7 @@ export function readSkillFile(
 ): Promise<Uint8Array>;
 ```
 
-In-memory skill byte retrieval patterns are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §5.3.
+In-memory skill byte retrieval patterns are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §3.2.
 
 #### Prerequisites and pitfalls
 
@@ -1223,7 +1223,7 @@ export interface HttpRouteInfo {
 export function httpRouteTable(): Record<string, HttpRouteInfo>;
 ```
 
-HTTP modes, transport selection criteria, and direct HTTP invocation patterns are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §6.1.
+HTTP modes, transport selection criteria, and direct HTTP invocation patterns are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §4.1.
 
 - Public HTTP endpoints map **57 / 84** protocol methods;
 - Stateful real-time streaming methods (such as `follow`) and privileged local administrative operations are excluded from HTTP bindings.
@@ -1251,7 +1251,7 @@ export interface AnswerDecisionInput {
 }
 ```
 
-All three `expected*Version` tokens are strictly enforced. Version mismatches reject immediately with a `conflict` status. CAS approval decision inspection and response workflows are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §5.1.
+All three `expected*Version` tokens are strictly enforced. Version mismatches reject immediately with a `conflict` status. Decision approval belongs to the application above; the protocol only defines the three `expected*Version` guard fields.
 
 ---
 
@@ -1299,7 +1299,7 @@ export interface ConversationSubscription {
 }
 ```
 
-Streaming subscriptions, typewriter output, and backfill reconnection patterns are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §2.1.
+Streaming subscriptions belong to the application above; this reference only defines protocol types such as `ConversationEventType` for reuse.
 
 ---
 
@@ -1335,7 +1335,7 @@ export interface RetryOptions {
 export function withRetry<T>(fn: () => Promise<T>, options?: RetryOptions): Promise<T>;
 ```
 
-Production error classification and retry workflows are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §6.3.
+Production error classification and retry workflows are documented in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §4.3.
 
 ### 7.2 Idempotency guarantees and retry safety boundaries
 

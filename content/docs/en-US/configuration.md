@@ -308,7 +308,7 @@ The host supports overriding tool configurations dynamically via environment var
 AGENT_STORE_TOOLS='{"computer":false,"domains":{"knowledge":false}}' agent-store
 ```
 
-For complete integration examples, refer to the [TypeScript SDK cookbook](/en-US/docs/examples-sdk) §5.4.
+The scope of the tool policy is decided by the host; see the [TypeScript SDK reference](/en-US/docs/typescript-sdk) §8 for the SDK side.
 
 ## connector_proxy
 

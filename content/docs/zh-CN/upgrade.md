@@ -26,18 +26,18 @@
 
 | 版本 | 发布时间（UTC） | 当前 dist-tag | 与上一版的实质差异 |
 | --- | --- | --- | --- |
-| `0.1.0-beta.15` | 2026-11-11T16:29:42Z | `beta` | **加法**：协议指纹保持 `fp-21`（方法保持 83 / 56）；SDK 新增导出原地更新 `replaceExisting` 与导出前市场版本同步 `syncToMarketVersion`，并补市场发布版本守卫（升级步骤见 §6.13） |
-| `0.1.0-beta.14` | 2026-11-09T10:41:06Z | — | **破坏性**：协议指纹由 `fp-18` 递增至 `fp-21`（跨过 `fp-19` / `fp-20`；握手严格全等，方法总数保持 83 / 56）。`fp-19` 导出面图标（`pack_format 4`）、`fp-20` 索引市场源与 `StoreItem` 可选字段、`fp-21` 技能→连接器依赖 `StoreItem.required_connectors`；宿主修复索引共享包安装与连接器 `auth_mode`（升级步骤见 §6.12） |
-| `0.1.0-beta.12` | 2026-10-22T08:27:59Z | — | **破坏性**：协议指纹由 `fp-16` 递增至 `fp-18`（跨过 `fp-17`；握手仍全等校验，协议方法总数与 HTTP 路由映射数保持 83 / 56）。`fp-17` 把 `ConnectorSummary.auth_mode` 更名为 `auth_transport`（旧字段直接消失），并把「是否显示授权入口」的判断移到 `credential.mode` + `credential.status`；`fp-18` 给专家 / 专家团 / 技能 / 连接器四类实体补 `display_name` / `display_description` / `tags` / `quick_prompts` 四个**可选**展示字段（导入期按「作者声明 → 市场索引行」逐语种合并后固化，读面零额外请求），`AgentDetail` 的同两个字段上移到 `AgentSummary`。附带不换指纹的目录检索改造（`store.search` 多词 AND + 三档相关性排序、`searchWithHits` / `searchInstalled` / `listStatus`）与条目 `quick_prompts`（来自索引行 `examples_*`）（升级步骤见 §6.11） |
-| `0.1.0-beta.11` | 2026-10-14T11:18:29Z | — | **破坏性**：协议指纹递增至 `fp-16`（跨过 `fp-15`；握手全等校验）；新增 `store/categories` 市场分类字典与标签词表（`GET /api/app-server/store/categories`），方法总数扩充至 83（HTTP 路由映射数扩充至 56）；商店条目携带 `category_id` / 宿主解析的 `category`，专家与团队列表携带 `tags` / `category_id`、技能列表携带 `tags`，`ExpertPack` 升至 `pack_format 3`；`AgentDetail` 的 `tags` / `category_id` 上移到 `AgentSummary`（升级步骤见 §6.10） |
+| `0.1.0-beta.15` | 2026-11-11T16:29:42Z | `beta` | **加法**：协议指纹保持 `fp-21`（方法保持 83 / 56）；SDK 新增导出原地更新 `replaceExisting` 与导出前市场版本同步 `syncToMarketVersion`，并补市场发布版本守卫（升级步骤见 §4.13） |
+| `0.1.0-beta.14` | 2026-11-09T10:41:06Z | — | **破坏性**：协议指纹由 `fp-18` 递增至 `fp-21`（跨过 `fp-19` / `fp-20`；握手严格全等，方法总数保持 83 / 56）。`fp-19` 导出面图标（`pack_format 4`）、`fp-20` 索引市场源与 `StoreItem` 可选字段、`fp-21` 技能→连接器依赖 `StoreItem.required_connectors`；宿主修复索引共享包安装与连接器 `auth_mode`（升级步骤见 §4.12） |
+| `0.1.0-beta.12` | 2026-10-22T08:27:59Z | — | **破坏性**：协议指纹由 `fp-16` 递增至 `fp-18`（跨过 `fp-17`；握手仍全等校验，协议方法总数与 HTTP 路由映射数保持 83 / 56）。`fp-17` 把 `ConnectorSummary.auth_mode` 更名为 `auth_transport`（旧字段直接消失），并把「是否显示授权入口」的判断移到 `credential.mode` + `credential.status`；`fp-18` 给专家 / 专家团 / 技能 / 连接器四类实体补 `display_name` / `display_description` / `tags` / `quick_prompts` 四个**可选**展示字段（导入期按「作者声明 → 市场索引行」逐语种合并后固化，读面零额外请求），`AgentDetail` 的同两个字段上移到 `AgentSummary`。附带不换指纹的目录检索改造（`store.search` 多词 AND + 三档相关性排序、`searchWithHits` / `searchInstalled` / `listStatus`）与条目 `quick_prompts`（来自索引行 `examples_*`）（升级步骤见 §4.11） |
+| `0.1.0-beta.11` | 2026-10-14T11:18:29Z | — | **破坏性**：协议指纹递增至 `fp-16`（跨过 `fp-15`；握手全等校验）；新增 `store/categories` 市场分类字典与标签词表（`GET /api/app-server/store/categories`），方法总数扩充至 83（HTTP 路由映射数扩充至 56）；商店条目携带 `category_id` / 宿主解析的 `category`，专家与团队列表携带 `tags` / `category_id`、技能列表携带 `tags`，`ExpertPack` 升至 `pack_format 3`；`AgentDetail` 的 `tags` / `category_id` 上移到 `AgentSummary`（升级步骤见 §4.10） |
 | `0.1.0-beta.10` | 2026-10-12T07:31:25Z | — | **破坏性**：协议指纹递增至 `fp-14`（握手全等校验）；新增 WebSocket 专用接口 `import/assets` 与 `import/asset`，方法总数扩充至 82（HTTP 路由映射数保持 55）；专家包升至 `pack_format 2`（插件级资产 `avatars/ bin/ scripts/` 随包导出，`materializePack` 落盘 `writtenAssets`）；连接器授权回调页改为交换后才出结果、`auth/status` 新增 `authorization_pending`、WebUI 安装走 `store.install()`、新增 `store.findByConnector()` 与 `MCP_OAUTH_CLIENT_NAME`（升级步骤见 §6.9） |
 | `0.1.0-beta.9` | 2026-10-10T04:34:35Z | — | **破坏性**：协议指纹递增至 `fp-13`（握手全等校验）；新增 `market/settings` / `market/settings-set` 市场策略读写，方法总数扩充至 80、HTTP 路由映射数扩充至 55；新增市场源 per-source `download_on_start`、`AGENT_STORE_MARKET_DOWNLOAD` / `AGENT_STORE_CONFIG` 与受控自动升级；`exportTeam()` 修复团队包级技能（升级步骤见 §6.8） |
 | `0.1.0-beta.8` | 2026-09-28T10:23:47Z | — | **破坏性**：协议指纹递增至 `fp-12`（握手全等校验）；新增 `store/update-entry` 商店条目原地更新与连接器用户凭据体系（`connector/credential/*`、`connector/register`），方法总数扩充至 78、HTTP 路由映射数扩充至 53；`updateHint()` 返回值收窄（升级步骤见 §6.7） |
 | `0.1.0-beta.7` | 2026-09-20T10:33:48Z | — | **破坏性**：协议指纹递增至 `fp-8`（握手全等校验）；新增 WebSocket 专用接口 `agent/export` 与 `team/export`，方法总数扩充至 73；接口参数保持平稳（升级步骤见 §6.6） |
 | `0.1.0-beta.6` | 2026-09-18T11:08:21Z | — | **破坏性**：SDK 入口与结构重构（`launchClient` 重命名为 `launchHarness`，移除 `.client` 包装，`initializeResult` 调整为 `handshake`），需同步修改调用代码；线协议维持 `fp-7`（升级步骤见 §6.5） |
 | `0.1.0-beta.5` | 2026-09-17T11:41:10Z | — | **破坏性**：协议指纹调整为 `fp-7`；扩充连接器工具 `input_schema`、单轮技能挂载、`agent_id`/`team_id` 会话参数及 `zip` 市场源协议（升级步骤见 §6.4） |
-| `0.1.0-beta.4` | 2026-09-16T10:24:02Z | — | **破坏性**：协议指纹调整为严格全等模式 `fp-1`；`event_type` 收窄为封闭联合 `ConversationEventType`；新增技能文件读取与连接器代理功能（升级步骤见 §6.3） |
-| `0.1.0-beta.3` | 2026-09-10T04:44:34Z | — | 增强客户端生命周期订阅（`onLifecycle`、退出监测）；补全 `engines.node >= 22` 与元数据声明（升级步骤见 §6.1） |
+| `0.1.0-beta.4` | 2026-09-16T10:24:02Z | — | **破坏性**：协议指纹调整为严格全等模式 `fp-1`；`event_type` 收窄为封闭联合 `ConversationEventType`；新增技能文件读取与连接器代理功能（升级步骤见 §4.3） |
+| `0.1.0-beta.3` | 2026-09-10T04:44:34Z | — | 增强客户端生命周期订阅（`onLifecycle`、退出监测）；补全 `engines.node >= 22` 与元数据声明（升级步骤见 §4.1） |
 | `0.1.0-beta.2` | 2026-09-09T09:27:36Z | `latest` | 补齐 SDK 的平台运行时依赖包声明（涵盖 darwin、linux、win32 架构） |
 | `0.1.0` | 2026-09-09T09:09:04Z | 无 | 初始发布版本；核心代码及类型与 `beta.2` 一致，未包含平台包可选依赖 |
 
@@ -208,7 +208,7 @@ pnpm run typecheck
 - **协议指纹由 `fp-12` 递增到 `fp-13`**，握手执行严格全等校验：**客户端与运行时必须同批升级**，只升一边会直接连不上；
 - 本次**没有 TypeScript 签名破坏**：新增的 `getMarketSettings()` / `setMarketSettings()` 与 `SpawnOptions.marketDownload` / `configPath` 都是加法，`pnpm run typecheck` 应当照旧通过；
 - 新增两个 HTTP 映射方法 `market/settings` / `market/settings-set`（`GET` / `POST /api/app-server/market-settings`），协议方法总数 80、HTTP 路由映射数 55；
-- **`exportTeam()` 的输出变了**（协议与类型形态未变）：团队的 `pack.skills` 不再恒为空，它现在是该团队包级声明且已安装的技能；若你此前自行遍历 `pack.team.members[].skills` 来收集团队技能，那段代码可以删掉，直接读 `result.writtenSkills`（用法见 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §5.2）；
+- **`exportTeam()` 的输出变了**（协议与类型形态未变）：团队的 `pack.skills` 不再恒为空，它现在是该团队包级声明且已安装的技能；若你此前自行遍历 `pack.team.members[].skills` 来收集团队技能，那段代码可以删掉，直接读 `result.writtenSkills`（用法见 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §3.1）；
 - 若你希望宿主启动时不自动下载市场源，可用 `download_on_start = false` 或 `AGENT_STORE_MARKET_DOWNLOAD=none`；自动升级的条目类型与扫掠周期可在运行期经 `market/settings-set` 改写（配置写法见 [配置参考](/zh-CN/docs/configuration)）。
 
 ### 6.9 从 0.1.0-beta.9 升到 0.1.0-beta.10
@@ -239,7 +239,7 @@ pnpm run typecheck
 - **有一处字段搬家**：`AgentDetail` 的 `tags` / `category_id` 上移到 `AgentSummary`（扁平 JSON 无法让同一个键在 summary 与 detail 各出现一次）。`AgentDetail` 继承 `AgentSummary`，读 `detail.tags` 的代码照旧可用；若你的代码里手写了 `AgentDetail` 对象字面量去喂断言或 mock，需要把这两个键挪到 summary 那一层；
 - 新增 `store/categories`（HTTP `GET /api/app-server/store/categories`），协议方法总数 83、HTTP 路由映射数 56；它返回所有**已启用**市场的分类字典与市场级标签词表（`marketplace_tags`，按位配对的双语数组），冷启动即完整；
 - **新字段的读取口径**：`category` 是宿主用字典解析出来的名字，**id 未命中字典时就缺席**（宿主不猜）；技能的 `tags` 来自市场索引行并在导入时固化，市场事后改标签需要升级该条目才生效；连接器条目**没有标签来源**，其标签恒为缺席。请把这几处都按「有就读、没有就退化成原始 id」写，`item.tags ?? []` 是安全默认；
-- **`pack_format 3` 的消费方**：导出包只携带**裸 `category_id`**，要显示名字必须自带等价字典（本宿主的字典经 `store.categories()` 提供，**不跨宿主通用**）；分类的作用域与 `assets` 相反——顶层包取自身声明、每个成员包取该成员自己的值（用法见 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §5.2）。
+- **`pack_format 3` 的消费方**：导出包只携带**裸 `category_id`**，要显示名字必须自带等价字典（本宿主的字典经 `store.categories()` 提供，**不跨宿主通用**）；分类的作用域与 `assets` 相反——顶层包取自身声明、每个成员包取该成员自己的值（用法见 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §3.1）。
 
 ### 6.11 从 0.1.0-beta.11 升到 0.1.0-beta.12
 

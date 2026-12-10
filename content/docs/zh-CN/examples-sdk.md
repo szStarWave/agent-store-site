@@ -1,12 +1,12 @@
 # TypeScript SDK 实战示例
 
-本文档为 [TypeScript SDK 接口参考](/zh-CN/docs/typescript-sdk) 的配套实战示例集，采用由浅入深的进阶编排，覆盖从 5 行代码极简上手到多 Agent 编排、连接器集成及生产高可用治理的完整工程范式。
+本文档为 [TypeScript SDK 接口参考](/zh-CN/docs/typescript-sdk) 的配套实战示例集，采用由浅入深的进阶编排，覆盖从拉起宿主到市场与连接器集成、资产导出及生产部署的完整工程范式。
 
 > **分层速查**：`@flowy-agent-store/protocol` 提供类型契约与错误模型；`@flowy-agent-store/client` 提供传输解耦的 `AppServerClient` 与各业务子客户端；`@flowy-agent-store/runtime-node` 是宿主实现；`@flowy-agent-store/sdk` 提供 `launchHarness` 等启动封装。实时事件流使用 `WebSocketTransport`。
 
-> **阅读前提**：资源、市场、连接器与导出相关示例可直接在 `@flowy-agent-store/runtime-node` 上运行。会话、流式事件与团队编排章节演示 `client` 侧的协议调用，需要上层应用实现对应方法，否则返回 `unsupported_operation`。
+> **阅读前提**：本文示例均在 `@flowy-agent-store/runtime-node` 上运行。会话编排与模型调用不在宿主范围内，相关接口由上层应用实现。
 
-## 1. 快速上手：5 行代码拉起与首个对话
+## 1. 快速上手：拉起宿主并读取市场目录
 
 | 包名 | 职责与适用场景 | 运行环境 |
 | --- | --- | --- |
@@ -29,145 +29,20 @@ const harness = await launchHarness({
 });
 
 try {
-  // 2. 创建会话并发送第一条消息（显式传递 UUID 确保幂等）
-  const chat = await harness.conversations.create({ name: "快速入门" });
-  const receipt = await harness.conversations.send(
-    chat.conversation_id,
-    "你好，请简要介绍你自己",
-    crypto.randomUUID(),
-  );
-  console.log(`消息已成功受理: ${receipt.accepted}`);
+  // 2. 读取市场目录与分类字典
+  const store = await harness.listStore();
+  const categories = await harness.listStoreCategories();
+  console.log(`条目 ${store.items.length}，市场更新中: ${store.markets_pending}`);
+  console.log(`分类 ${categories.items.length} 个`);
 } finally {
-  // 3. 退出时安全释放连接并回收临时数据目录
+  // 3. 退出时断开连接并回收临时数据目录
   await harness.close();
 }
 ```
 
-## 2. 核心会话与流式事件交互
+## 2. 资源市场与连接器集成
 
-### 2.1 订阅流式增量事件（打字机输出）
-
-通过 `follow()` 订阅会话流式通道，实时解码接收模型的思考推理过程与正文文本增量：
-
-```ts
-import { decodeConversationEvent } from "@flowy-agent-store/protocol";
-
-const chat = await client.conversations.create({ name: "流式交互演示" });
-const conversationId = chat.conversation_id;
-
-// 1. 订阅流式事件：实时接收模型思考过程与文本增量
-const subscription = await client.conversations.follow(conversationId);
-const unsubscribe = subscription.onEvent((rawEvent) => {
-  const event = decodeConversationEvent(rawEvent);
-  if (event.kind === "message.thinking") {
-    process.stderr.write(`[思考] ${event.thinking}\n`);
-  } else if (event.kind === "message.delta") {
-    process.stdout.write(event.delta);
-  }
-});
-subscription.onError((error) => console.error("流式接收异常:", error));
-
-try {
-  // 2. 发送对话消息
-  await client.conversations.send(
-    conversationId,
-    "请评估单二进制架构的利弊并输出分析大纲",
-    crypto.randomUUID(),
-  );
-} finally {
-  // 3. 生产级闭环：会话结束或组件卸载时及时注销回调并关闭订阅通道，释放 WebSocket 监听资源
-  // unsubscribe(); // 注销当前事件回调
-  // subscription.close(); // 彻底关闭底层流式通道
-}
-```
-
-### 2.2 动态挂载原子技能（单轮请求能力注入）
-
-技能挂载仅对当前对话轮次生效，不影响会话的持久化快照：
-
-```ts
-// 1. 检索本地已安装的技能组件
-const skills = await client.skills.list();
-const gitSkill = skills.find((item) => item.name === "git-workflow");
-
-if (!gitSkill) throw new Error("未安装 git-workflow 技能");
-
-// 2. 在特定对话轮次中通过 mentions 注入技能
-await client.conversations.send(
-  conversationId,
-  "请根据 Git 规范检查当前分支提交历史",
-  crypto.randomUUID(),
-  {
-    mentions: [{ kind: "skill", id: gitSkill.id }],
-    // attachments: ["/absolute/path/to/diff.patch"], // 可选挂载工作区内的文件附件
-  },
-);
-```
-
-### 2.3 多会话并发与单 WebSocket 连接多路复用
-
-单一宿主支持并发运行多个独立业务会话，单条 WebSocket 连接即可实现事件流多路分发：
-
-```ts
-// 1. 并发创建多个独立业务会话
-const chatA = await client.conversations.create({ name: "错误日志分析" });
-const chatB = await client.conversations.create({ name: "API 接口设计" });
-
-// 2. 在同一条 WebSocket 连接上并行订阅各个会话
-for (const chat of [chatA, chatB]) {
-  const sub = await client.conversations.follow(chat.conversation_id);
-  sub.onEvent((event) => {
-    console.log(`[会话 ${chat.name} 收到事件]`, event.event_type);
-  });
-}
-
-// 3. 同时向多个会话发起并发请求（服务端按会话隔离判定，互不阻塞）
-const receipts = await Promise.all([
-  client.conversations.send(chatA.conversation_id, "分析日志异常原因", crypto.randomUUID()),
-  client.conversations.send(chatB.conversation_id, "生成用户中心 API 定义", crypto.randomUUID()),
-]);
-console.log("并发受理状态:", receipts.map((r) => r.accepted));
-```
-
-## 3. 专家角色化与多 Agent 团队编排
-
-### 3.1 单专家角色化会话绑定
-
-为会话绑定专家后，从首轮起受该专家的 Instructions、预设技能与连接器栅栏约束：
-
-```ts
-// 1. 检索本地可用专家
-const experts = await client.agents.list();
-const architect = experts.find((item) => item.name === "software-architect");
-
-if (!architect) throw new Error("目标专家未安装");
-
-// 2. 创建绑定单专家的会话（未安装时抛出 agent_not_installed 错误）
-const expertChat = await client.conversations.create({
-  name: "架构设计会话",
-  expertId: architect.id,
-});
-await client.conversations.send(expertChat.conversation_id, "规划微内核扩展架构", crypto.randomUUID());
-```
-
-### 3.2 专家团队（Team）协同会话
-
-绑定专家团队后，由 Team Leader 统筹规划并将子任务分发给各成员角色：
-
-```ts
-// 1. 检索已配置的专家团队
-const teams = await client.teams.list();
-const teamChat = await client.conversations.create({
-  teamId: teams[0].id, // teamId 与 expertId 严格互斥
-});
-
-// 2. 发起跨角色协作请求
-await client.conversations.send(teamChat.conversation_id, "对当前重构需求制定跨角色执行计划", crypto.randomUUID());
-```
-
-## 4. 资源市场与连接器集成
-
-### 4.1 市场条目检索、安装与原地原子升级
+### 2.1 市场条目检索、安装与原地原子升级
 
 ```ts
 // 1. 统一目录列表检索与一键安装
@@ -201,7 +76,7 @@ for (const entry of outdated) {
 // await client.store.uninstall(searchResults[0]);         // 彻底清理并释放运行时磁盘快照
 ```
 
-### 4.2 分类筛选与双语标签渲染（fp-15 起）
+### 2.2 分类筛选与双语标签渲染（fp-15 起）
 
 分类字典与标签元数据现由 `store/categories` 透出协议面：返回各启用市场的分类字典与市场级标签全集。每个条目携带 `category_id`（源 manifest 的裸引用）与宿主已解析的 `category`（字典未命中该 id 时省略）。本地化文本为 `{zh, en}` 可选对，按当前语言取对应字段：
 
@@ -235,7 +110,7 @@ const hits = await client.store.search("办公协同");
 
 > **字典从哪来**：优先用**市场自己声明**的分类字典（市场根上的 `manifest.json`）；一个市场都没声明时，宿主回填内置词表（与 WorkBuddy 目录索引同一套 15 个分类 id），因此该端点通常不为空。两者不合并——市场声明优先，避免同一个 id 出现两个名字。分类 id 与条目 `plugin.json` 的 `categoryId` 是同一套词汇。
 
-### 4.3 连接器工具探针测试与动态调用
+### 2.3 连接器工具探针测试与动态调用
 
 ```ts
 // 1. 执行连通性测试并探针获取可用工具签名
@@ -263,7 +138,7 @@ if (invocation.is_error) {
 }
 ```
 
-### 4.4 连接器用户凭据表单与私有服务注册
+### 2.4 连接器用户凭据表单与私有服务注册
 
 > `credential/get|set`、`get`、`call` 均只接受 `mcp_server_id`（UUID），不接受服务名：先按 name 从 `connectors.list()` 取得 `.id`，再将其传给上述三个方法。为聚焦凭据面本身，下方片段省略该解析步骤。
 
@@ -295,7 +170,7 @@ await client.connectors.register({
 // await client.connectors.clearCredentials("weather-service", ["WEATHER_API_KEY"]);
 ```
 
-### 4.5 连接器 OAuth 授权全流程
+### 2.5 连接器 OAuth 授权全流程
 
 ```ts
 const connectorId = "github";
@@ -328,7 +203,7 @@ console.log(`连接器运行状态: ${health.status}`);
 // await client.connectors.logout(connectorId);
 ```
 
-### 4.6 市场源动态管理
+### 2.6 市场源动态管理
 
 ```ts
 // 1. 列出当前已配置的所有市场源
@@ -345,7 +220,7 @@ await client.refreshMarketplace(added.marketplace_id);
 await client.removeMarketplace(added.marketplace_id, /* cascade */ true);
 ```
 
-### 4.7 自带 Token 的连接器：GitHub / 百度网盘
+### 2.7 自带 Token 的连接器：GitHub / 百度网盘
 
 市场条目同样适用 4.4 的凭据表单。市场 `connectors.json` 将条目声明为 `auth_mode: "token"` 时，安装后的连接器自带凭据表单，无需像 4.4 的私有服务那样手动调用 `register()`。以下以 allo 自有的 `token-connectors` 市场（zip 归档，托管于 ModelScope）为例，给出完整流程：
 
@@ -400,7 +275,7 @@ if (call.is_error) console.warn(call.result);
 
 > **协议版本演进说明（fp-17 起）**：条目 manifest 中的 `auth_mode` 在底层协议摘要中已统一映射为 `auth_transport`（`token` 映射为 `user_token`，`server-side` 映射为 `platform_proxy`），SDK 客户端与目录检索返回的数据模型保持平滑兼容。
 
-### 4.8 目录检索、高亮区间与使用提示
+### 2.8 目录检索、高亮区间与使用提示
 
 `store.search` 支持多词匹配：查询字符串按空白切分为多个 term，条目在任意可搜字段中组合命中全部 term 即判定匹配（不要求位于同一字段）。`store.searchWithHits` 额外返回命中的字段名、匹配语种以及字符级高亮区间；`store.searchInstalled` 限定仅检索已安装条目；`store.listStatus` 则用于探测后台内置市场的异步就绪态。检索语义与取数契约的完整定义见 [TypeScript SDK 接口参考](/zh-CN/docs/typescript-sdk) §3.3。
 
@@ -462,7 +337,7 @@ try {
 | 禁止将 `ranges` 作用于对应字段之外的字符串 | 区间偏移量与 `field` 指明的字段原始值绝对绑定，作用于其他文本会导致乱码或截断错位。 |
 | 禁止在 `offLanguage: true` 时按当前语言强行高亮 | 命中词位于另一语种文案，当前界面展示文本中不含该词，直接截取必然产生文本错位。 |
 
-### 4.9 按界面语言渲染条目卡片（`fp-18`）
+### 2.9 按界面语言渲染条目卡片（`fp-18`）
 
 自 `fp-18` 起，已安装实体的四个目录接口（`agents` / `teams` / `skills` / `connectors`）均返回同构的可选展示字段集合。调用方可在**无需访问任何市场源文件**的前提下，统一执行标题、简介、标签与引导提示词的双语渲染：
 
@@ -515,47 +390,9 @@ try {
 | 禁止假设展示字段必然存在 | 市场源仅部分声明多语言元数据（例如技能市场 268 项条目中仅 15 项声明中文名称）；`display_*` 缺席属于标准契约，回退至 `name` 为规范流程而非异常分支。 |
 | 禁止将顶层单语 `description` 假定为指定语种的展示文案 | 连接器索引行的顶层 `description` 语种未做规范化约束（当前 283 项中 210 项为英文）；确定性多语言展示文案必须严格提取自 `display_description`。 |
 
-## 5. 进阶编排与资产物化导出
+## 3. 进阶编排与资产物化导出
 
-### 5.1 独立任务（Run）编排与 CAS 决策审批
-
-独立任务适用于长周期、多步骤自治作业，与交互式会话解耦：
-
-```ts
-// 1. 发起单次独立的 Agent 批处理任务
-const receipt = await client.runs.agent({
-  agentId: "frontend-backend-experts",
-  goal: "为订单服务编写 OpenAPI 规范与 Mock 数据",
-});
-const runId = receipt.run_id;
-
-// 2. 订阅运行状态与实时审批请求
-const runSub = await client.runs.follow(runId);
-try {
-  runSub.onEvent(async (event) => {
-    if (event.event_type === "approval.requested") {
-      // 捕获决策请求并向服务端提交批准判定（必须携带三项版本乐观锁字段）
-      await client.runs.answerDecision({
-        runId,
-        stepId: event.step_id!,
-        attemptId: event.attempt_id!,
-        answer: "确认批准，准许写文件操作",
-        expectedExecutionVersion: event.expected_execution_version!,
-        expectedStepVersion: event.expected_step_version!,
-        expectedAttemptVersion: event.expected_attempt_version!,
-      });
-    }
-  });
-
-  // 3. 阻塞等待终态并提取执行结果
-  const result = await client.runs.result(runId);
-  console.log(`任务终态: ${result.status}`);
-} finally {
-  runSub.close(); // 任务达到终态后主动释放订阅通道
-}
-```
-
-### 5.2 专家与团队全量资源物化导出
+### 3.1 专家与团队全量资源物化导出
 
 ```ts
 import { exportAgent, exportTeam, materializePack } from "@flowy-agent-store/sdk";
@@ -578,7 +415,7 @@ const customResult = await materializePack(client, pack, "./exported-custom");
 console.log(`自定义物化技能: ${customResult.writtenSkills.join(", ")}`);
 ```
 
-#### 5.2.1 插件级资产（avatars / bin / scripts）随包导出
+#### 3.1.1 插件级资产（avatars / bin / scripts）随包导出
 
 `fp-14`（`pack_format 2`）起随包导出与 `skills/` 平级的 `avatars/`、`bin/`、`scripts/` 资产，以支持自带脚本基于插件根路径的相对寻址（如 `PLUGIN_ROOT/bin/init_task.py`）：
 
@@ -608,7 +445,7 @@ if (client.initializeInfo?.capabilities.snapshot_assets) {
 └── scripts/check.sh
 ```
 
-#### 5.2.2 类别与标签随包导出（pack_format 3 起）
+#### 3.1.2 类别与标签随包导出（pack_format 3 起）
 
 `fp-16`（`pack_format 3`）起包的展示元数据随定义一同交付。作用域与 `assets` **相反**：分类为逐包声明，成员包各带自己的值：
 
@@ -634,7 +471,7 @@ console.log(`解析后: ${categoryName(result.pack.category_id)}`);
 
 已安装资源的目录面与导出面同源：`client.teams.list()` 的 `tags` / `category_id` 为包级声明；`client.skills.list()` 的 `tags` 取自市场索引行，导入时固化，市场侧后续修改标签需经一次 `store.update()` 才生效。
 
-#### 5.2.3 逐实体图标引用消费与物化（pack_format 4 起）
+#### 3.1.3 逐实体图标引用消费与物化（pack_format 4 起）
 
 自 `fp-19`（`pack_format 4`）起，`ExpertPack` 中的被引用技能（`skills[].icon`）与连接器（`connectors[].icon`）可携带独立的图标相对路径。导出包物理上仅声明路径字符串，读取字节需根据不同实体的寻址坐标系走对应的读取接口：
 
@@ -681,7 +518,7 @@ for (const conn of pack.connectors ?? []) {
 └── avatars/connectors/github.svg   ← 连接器图标自动落盘至快照资产路径
 ```
 
-#### 5.2.4 切换市场源后导出新版本资源
+#### 3.1.4 切换市场源后导出新版本资源
 
 导出只读**已安装快照**；换市场源只刷新目录。要让导出拿到新版本，先对齐已安装条目：
 
@@ -710,15 +547,10 @@ console.log(result.pack.version, result.pack.provenance.snapshot_id);
 - 市场**同版本改内容**时 `update_available` 为 false，本选项无动作；发布端必须 bump `version`，
   否则会被不可变快照的 digest 冲突拒绝（卸载重装也解决不了）。
 
-### 5.3 工作区管理与技能内部文件读取
+### 3.2 技能内部文件读取
 
 ```ts
-// 1. 工作区声明周期管理
-const workspaces = await client.workspaces.list();
-const newWorkspace = await client.workspaces.create("/abs/path/to/project");
-await client.workspaces.revoke(newWorkspace.workspace_id); // 软注销，既有会话保留引用
-
-// 2. 技能内部文件读取（受宿主 skill_files 能力门禁管控）
+// 技能内部文件读取（受宿主 skill_files 能力门禁管控）
 if (client.initializeInfo?.capabilities.skill_files) {
   const inventory = await client.skills.files("release-notes");
   for (const file of inventory.files) {
@@ -732,52 +564,9 @@ if (client.initializeInfo?.capabilities.skill_files) {
 }
 ```
 
-### 5.4 宿主工具域裁剪与策略控制
+## 4. 宿主接入架构与生产工程化
 
-通过环境变量动态重载宿主工具策略：
-
-```ts
-import { launchHarness } from "@flowy-agent-store/sdk";
-
-// 通过环境变量 AGENT_STORE_TOOLS 注入工具策略配置，覆盖宿主默认行为
-const harness = await launchHarness({
-  client: { name: "sandboxed-client", version: "1.0.0" },
-  env: {
-    AGENT_STORE_TOOLS: JSON.stringify({
-      web: true,       // 允许联网检索与只读网页抓取
-      computer: false, // 禁用键鼠桌面控制
-      browser: false,  // 禁用带登录态的浏览器自动化
-      domains: {
-        cron: false,
-        meeting: false,
-        knowledge: false,
-        learning: false,
-        media: false,
-        companion: false,
-        requirement: false,
-      },
-    }),
-  },
-});
-
-try {
-  const store = await harness.listStore();
-  console.log(`受限环境下已加载条目: ${store.items.length}`);
-} finally {
-  await harness.close();
-}
-```
-
-| 属性规则 | 运行机制与约束 |
-| --- | --- |
-| 值格式规范 | 合法 JSON 字符串，对象结构与 `config.toml` 中的 `[tools]` 严格一致 |
-| 配置优先级 | 环境变量**整份完全替换**配置文件中的 `[tools]` 配置，不执行递归合并 |
-| 容错回退机制 | 若 JSON 字符串解析失败，服务端记录告警日志并自动回落使用配置文件 |
-| 作用生命周期 | 宿主进程启动初始化时读取一次；`launchHarness` 每次拉起新进程天然生效 |
-
-## 6. 宿主接入架构与生产工程化
-
-### 6.1 传输层与通信协议选型
+### 4.1 传输层与通信协议选型
 
 系统提供两种传输通道实现，二者的功能边界与选型依据如下：
 
@@ -815,9 +604,9 @@ const store = await httpClient.listStore();
 console.log(`HTTP 支持的方法数: ${Object.keys(httpRouteTable()).length}`);
 ```
 
-### 6.2 宿主多形态接入范式
+### 4.2 宿主多形态接入范式
 
-#### 6.2.1 自持数据目录托管（生产与测试部署）
+#### 4.2.1 自持数据目录托管（生产与测试部署）
 
 ```ts
 import { launchHarness } from "@flowy-agent-store/sdk";
@@ -838,7 +627,7 @@ try {
 }
 ```
 
-#### 6.2.2 宿主与客户端分离（startHost 加外部客户端）
+#### 4.2.2 宿主与客户端分离（startHost 加外部客户端）
 
 ```ts
 import { startHost } from "@flowy-agent-store/sdk";
@@ -866,7 +655,7 @@ try {
 }
 ```
 
-#### 6.2.3 Web 浏览器与 Electron 混合架构
+#### 4.2.3 Web 浏览器与 Electron 混合架构
 
 ```ts
 // 模式 A：Web 浏览器环境（连接既有服务端，无法执行进程 spawn）
@@ -887,14 +676,14 @@ await webClient.connect();
 // 主进程管理二进制与数据目录，渲染进程仅持有连接凭据，隔离私有密钥
 ```
 
-### 6.3 结构化错误处理与指数退避重试
+### 4.3 结构化错误处理与指数退避重试
 
 ```ts
 import { withRetry } from "@flowy-agent-store/client";
 import { AppServerError, formatError, isRetryableTransportError } from "@flowy-agent-store/protocol";
 
 // 模式 A：使用 withRetry 自动执行幂等操作的指数退避重试
-const runDetails = await withRetry(() => client.runs.get("run-12345"), {
+const probe = await withRetry(() => client.connectors.test("github"), {
   maxAttempts: 4,
   baseDelayMs: 500,
   maxDelayMs: 5000,
@@ -905,7 +694,7 @@ const runDetails = await withRetry(() => client.runs.get("run-12345"), {
 
 // 模式 B：捕获 AppServerError 依据结构化 code 进行确定性业务分流
 try {
-  await client.runs.result("run-12345");
+  await client.connectors.call("github", "list_issues", { limit: 5 });
 } catch (error) {
   if (error instanceof AppServerError) {
     switch (error.code) {
@@ -926,13 +715,13 @@ try {
 }
 ```
 
-### 6.4 生产环境核心规范与避坑要点
+### 4.4 生产环境核心规范与避坑要点
 
 - **数据目录互斥排他锁**：同一 `dataDir` 具有独占文件锁，禁止并发多个进程挂载同一目录；自动化测试或多实例场景需分配独立隔离路径。
-- **异步消息受理语义**：`conversations.send` 返回的 `accepted: true` 仅代表任务已入库排队，不能视为处理完毕；流式回复必须通过 `follow` 订阅或轮询 `is_processing`。
 - **市场后台异步预热**：冷启动时首个 `store/list` 不阻塞等待市场包解压；空列表时需持续检查 `markets_pending` 标志直至为 `false`。
-- **连接器初始状态控制**：新导入的连接器默认处于禁用（`disabled`）状态；通过高阶 API `store.install` 会自动完成启用及探针连通性校验。
+- **连接器初始状态**：新导入的连接器默认禁用，`install` 会完成启用；启用后建议先 `connectors.test` 探测连通性。
 - **版本演进与升级规约**：早期版本遵循卸载后重新安装（`uninstall_reinstall`）生命周期规范；`0.1.0-beta.8` 起商店条目推荐使用 `store.update()` 执行原地原子更新。
 - **技能停用与卸载区别**：技能无运行时热卸载机制，`store.setEnabled(item, false)` 仅置目录状态标记，完全移除需执行 `uninstall`。
 - **协议版本全等校验**：运行时进程与 SDK 之间的 `protocol_version` 必须完全一致，存在版本差异时子进程启动阶段将立即主动退出并报错。
 - **临时目录安全回收**：在测试或脚本中使用 `launchHarness` 且未指定 `dataDir` 时，必须确保在 `finally` 块中调用 `close()`，以防进程强制退出遗留孤儿文件。
+

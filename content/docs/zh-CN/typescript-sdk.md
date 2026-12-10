@@ -87,7 +87,7 @@ export function isRetryableTransportError(error: unknown): boolean;
 export function formatError(error: unknown): string;
 ```
 
-业务错误分类与指数退避重试的完整实战模式请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §6.3。
+业务错误分类与指数退避重试的完整实战模式请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §4.3。
 
 ---
 
@@ -127,7 +127,7 @@ export interface WebSocketTransportOptions {
 }
 ```
 
-客户端初始化与连接生命周期的完整实战请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §6.1。
+客户端初始化与连接生命周期的完整实战请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §4.1。
 
 ### 3.2 顶层生命周期方法
 
@@ -410,7 +410,7 @@ export interface ConnectorAuthState {
 }
 ```
 
-从 `fp-16` 升级时：把读 `summary.auth_mode` 的地方改成 `summary.auth_transport`（它只适合展示），把「是否显示授权按钮」的判断改成上面的 `status`。完整的连接器凭据表单与 OAuth 授权流程请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §4.5 及 §4.7。
+从 `fp-16` 升级时：把读 `summary.auth_mode` 的地方改成 `summary.auth_transport`（它只适合展示），把「是否显示授权按钮」的判断改成上面的 `status`。完整的连接器凭据表单与 OAuth 授权流程请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §2.5 及 §2.7。
 
 #### `store` — 资源市场综合生命周期
 
@@ -971,7 +971,7 @@ export function startHost(options?: HostOptions): Promise<HostHandle>;
 export function launchHarness(options: HarnessOptions): Promise<Harness>;
 ```
 
-启动与释放的完整生命周期范式请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §1 及 §6.2.1。
+启动与释放的完整生命周期范式请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §1 及 §4.2.1。
 
 ### 4.4 导出助手函数
 
@@ -1039,7 +1039,7 @@ export interface ExportResult {
 }
 ```
 
-完整的导出物化运行示例请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §5.2。
+完整的导出物化运行示例请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §3.1。
 
 物化产物遵循以下标准目录树规范：
 - `expert-pack.json`：完整的标准化 `ExpertPack` 格式定义（包含 `pack_format`、角色信息及依赖清单）；
@@ -1093,7 +1093,7 @@ const result = await exportTeam(client, "wb-stock-partner-team-team", "./exporte
 - 市场里**同版本改了内容** → 宿主 `update_available` 为 false，本选项无动作；发布端必须 bump `version`，
   否则会被不可变快照的 digest 冲突拒绝（卸载重装也解决不了）。
 
-团队导出与物化实战请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §5.2。
+团队导出与物化实战请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §3.1。
 
 ```text
 ./dist/stock-partner-team/
@@ -1154,7 +1154,7 @@ export interface ExpertPack {
 }
 ```
 
-类别与标签读取的完整实战请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §5.2.2。
+类别与标签读取的完整实战请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §3.1.2。
 
 #### 只要技能字节，不落盘
 
@@ -1175,7 +1175,7 @@ export function readSkillFile(
 ): Promise<Uint8Array>;
 ```
 
-内存读取技能字节流的完整范式见 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §5.3。
+内存读取技能字节流的完整范式见 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §3.2。
 
 #### 前置条件与注意事项
 
@@ -1218,7 +1218,7 @@ export interface HttpRouteInfo {
 export function httpRouteTable(): Record<string, HttpRouteInfo>;
 ```
 
-HTTP 模式与 WebSocket 选型及直连示例请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §6.1。
+HTTP 模式与 WebSocket 选型及直连示例请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §4.1。
 
 - 公共 HTTP 接口覆盖 **57 / 84** 个协议方法；
 - 需保持持续双向通信的实时流式推送方法（如 `follow`）以及宿主本地特权接口不在 HTTP 中开放。
@@ -1246,7 +1246,7 @@ export interface AnswerDecisionInput {
 }
 ```
 
-必须完整传入三个 `expected*Version` 乐观并发校验字段，版本不匹配时服务端快速返回 `conflict` 拒绝写入。CAS 决策审批完整监听与提交实战请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §5.1。
+必须完整传入三个 `expected*Version` 乐观并发校验字段，版本不匹配时服务端快速返回 `conflict` 拒绝写入。决策审批由上层应用实现，协议只定义三个 `expected*Version` 校验字段。
 
 ---
 
@@ -1294,7 +1294,7 @@ export interface ConversationSubscription {
 }
 ```
 
-会话流式订阅、打字机输出与断网重连回补实战请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §2.1。
+会话流式订阅由上层应用实现；本文只定义 `ConversationEventType` 等协议类型，供上层复用。
 
 ---
 
@@ -1330,7 +1330,7 @@ export interface RetryOptions {
 export function withRetry<T>(fn: () => Promise<T>, options?: RetryOptions): Promise<T>;
 ```
 
-生产环境错误分流与重试实战请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §6.3。
+生产环境错误分流与重试实战请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §4.3。
 
 ### 7.2 幂等性保障与重试安全边界
 

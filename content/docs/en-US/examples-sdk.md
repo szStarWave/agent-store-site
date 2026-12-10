@@ -1,12 +1,12 @@
 # TypeScript SDK cookbook
 
-This document serves as the practical companion cookbook for the [TypeScript SDK reference](/en-US/docs/typescript-sdk), organized progressively from a 5-line quick start to multi-agent orchestration, connector integrations, and production governance.
+This document serves as the practical companion cookbook for the [TypeScript SDK reference](/en-US/docs/typescript-sdk), organized progressively from launching a host to marketplace and connector integration, asset export, and production deployment.
 
 > **Architecture quick reference**: `@flowy-agent-store/protocol` provides type contracts and error models; `@flowy-agent-store/client` provides the transport-decoupled `AppServerClient` and domain subclients; `@flowy-agent-store/runtime-node` is the host implementation; `@flowy-agent-store/sdk` provides `launchHarness` and launch helpers. Streaming events use `WebSocketTransport`.
 
-> **Before you start**: the asset, marketplace, connector, and export examples run directly against `@flowy-agent-store/runtime-node`. The conversation, streaming, and team-orchestration chapters show protocol calls on the `client` side; they require an application that implements those methods, otherwise the call returns `unsupported_operation`.
+> **Before you start**: every example here runs against `@flowy-agent-store/runtime-node`. Conversation orchestration and model calls are outside the host; those interfaces belong to the application above.
 
-## 1. Quick start: launch and first conversation in 5 lines
+## 1. Quick start: launch the host and read the catalogue
 
 | Package | Architectural role and scope | Runtime environment |
 | --- | --- | --- |
@@ -29,145 +29,20 @@ const harness = await launchHarness({
 });
 
 try {
-  // 2. Create conversation and send first message (explicit UUID ensures idempotency)
-  const chat = await harness.conversations.create({ name: "Quickstart" });
-  const receipt = await harness.conversations.send(
-    chat.conversation_id,
-    "Hello! Please introduce yourself briefly.",
-    crypto.randomUUID(),
-  );
-  console.log(`Message accepted: ${receipt.accepted}`);
+  // 2. Read the catalogue and the category dictionary
+  const store = await harness.listStore();
+  const categories = await harness.listStoreCategories();
+  console.log(`Entries ${store.items.length}, markets pending: ${store.markets_pending}`);
+  console.log(`Categories ${categories.items.length}`);
 } finally {
-  // 3. Close connection and reclaim temporary data directory on teardown
+  // 3. Close the connection and reclaim the temporary data directory
   await harness.close();
 }
 ```
 
-## 2. Core conversations and streaming events
+## 2. Marketplace resources and connector integrations
 
-### 2.1 Subscribing to streaming delta events (typewriter output)
-
-Subscribe to conversation events via `follow()` to receive model thinking streams and text deltas in real time:
-
-```ts
-import { decodeConversationEvent } from "@flowy-agent-store/protocol";
-
-const chat = await client.conversations.create({ name: "Streaming Demo" });
-const conversationId = chat.conversation_id;
-
-// 1. Subscribe to event stream: receive model thinking and text deltas
-const subscription = await client.conversations.follow(conversationId);
-const unsubscribe = subscription.onEvent((rawEvent) => {
-  const event = decodeConversationEvent(rawEvent);
-  if (event.kind === "message.thinking") {
-    process.stderr.write(`[Thinking] ${event.thinking}\n`);
-  } else if (event.kind === "message.delta") {
-    process.stdout.write(event.delta);
-  }
-});
-subscription.onError((error) => console.error("Streaming error:", error));
-
-try {
-  // 2. Send message turn
-  await client.conversations.send(
-    conversationId,
-    "Evaluate trade-offs of single-binary architectures and output an outline",
-    crypto.randomUUID(),
-  );
-} finally {
-  // 3. Production cleanup: unsubscribe callbacks and close subscription channel
-  // unsubscribe(); // Deregisters event callback
-  // subscription.close(); // Closes streaming channel and frees WebSocket resources
-}
-```
-
-### 2.2 Dynamically mounting atomic skills per turn
-
-Mounting skills applies exclusively to the current turn and leaves the stored conversation snapshot unmutated:
-
-```ts
-// 1. Discover locally available atomic skills
-const skills = await client.skills.list();
-const gitSkill = skills.find((item) => item.name === "git-workflow");
-
-if (!gitSkill) throw new Error("git-workflow skill not installed");
-
-// 2. Inject skill capability into turn via mentions
-await client.conversations.send(
-  conversationId,
-  "Review current Git commit history against conventional guidelines",
-  crypto.randomUUID(),
-  {
-    mentions: [{ kind: "skill", id: gitSkill.id }],
-    // attachments: ["/absolute/path/to/diff.patch"], // Optional workspace attachment
-  },
-);
-```
-
-### 2.3 Concurrent conversations multiplexed over a single WebSocket
-
-A single host instance manages multiple isolated conversations, and a single WebSocket connection multiplexes streams concurrently:
-
-```ts
-// 1. Concurrently create isolated business conversations
-const chatA = await client.conversations.create({ name: "Log Analysis" });
-const chatB = await client.conversations.create({ name: "API Design" });
-
-// 2. Subscribe to each conversation independently over the same WebSocket
-for (const chat of [chatA, chatB]) {
-  const sub = await client.conversations.follow(chat.conversation_id);
-  sub.onEvent((event) => {
-    console.log(`[Conversation ${chat.name}] Event received:`, event.event_type);
-  });
-}
-
-// 3. Dispatch concurrent requests across conversations without mutual blocking
-const receipts = await Promise.all([
-  client.conversations.send(chatA.conversation_id, "Analyze NPE root cause", crypto.randomUUID()),
-  client.conversations.send(chatB.conversation_id, "Draft user center API specs", crypto.randomUUID()),
-]);
-console.log("Concurrent acceptance:", receipts.map((r) => r.accepted));
-```
-
-## 3. Role-based agents and multi-agent team orchestration
-
-### 3.1 Binding conversations to a single expert agent
-
-Binding an expert subjects the conversation from turn one to the expert instructions, skills, and connector boundaries:
-
-```ts
-// 1. Query locally available expert agents
-const experts = await client.agents.list();
-const architect = experts.find((item) => item.name === "software-architect");
-
-if (!architect) throw new Error("Target expert not installed");
-
-// 2. Create conversation bound to expert (throws agent_not_installed if missing)
-const expertChat = await client.conversations.create({
-  name: "Architecture Consultation",
-  expertId: architect.id,
-});
-await client.conversations.send(expertChat.conversation_id, "Design microkernel extension architecture", crypto.randomUUID());
-```
-
-### 3.2 Expert team collaborative conversations
-
-Binding an expert team delegates orchestration to the Team Leader to dispatch subtasks across specialist members:
-
-```ts
-// 1. Query configured expert teams
-const teams = await client.teams.list();
-const teamChat = await client.conversations.create({
-  teamId: teams[0].id, // teamId and expertId are strictly mutually exclusive
-});
-
-// 2. Dispatch cross-role collaborative prompt
-await client.conversations.send(teamChat.conversation_id, "Create implementation plan for auth refactoring across frontend and backend", crypto.randomUUID());
-```
-
-## 4. Marketplace resources and connector integrations
-
-### 4.1 Marketplace catalog search, installation, and in-place atomic updates
+### 2.1 Marketplace catalog search, installation, and in-place atomic updates
 
 ```ts
 // 1. Query unified catalog and install entry
@@ -201,7 +76,7 @@ for (const entry of outdated) {
 // await client.store.uninstall(searchResults[0]);         // Completely purges files from disk
 ```
 
-### 4.2 Category filtering and localized tag rendering (since fp-15)
+### 2.2 Category filtering and localized tag rendering (since fp-15)
 
 The category dictionaries and tag metadata that market sources ship are now exposed over the wire: `store/categories` returns each enabled market's category dictionary plus its market-level tag vocabulary. Every item carries `category_id` (the raw reference from the source manifest) and the host-resolved `category` (omitted when the dictionary misses the id). Localized text is an optional `{zh, en}` pair; read the field for the current language:
 
@@ -237,7 +112,7 @@ const hits = await client.store.search("Collaboration");
 
 > **Where the dictionary comes from**: the market's own declaration wins (a `manifest.json` at the market root); when no market declares one, the host fills in its built-in vocabulary (the same 15 category ids as the WorkBuddy catalog index), so this endpoint is rarely empty. The two are never merged — the market's declaration is authoritative, so one id can never carry two names. Category ids and an item's `plugin.json` `categoryId` share one vocabulary.
 
-### 4.3 Connector tool probes and dynamic invocation
+### 2.3 Connector tool probes and dynamic invocation
 
 ```ts
 // 1. Probe connector connectivity and discover tool signatures
@@ -265,7 +140,7 @@ if (invocation.is_error) {
 }
 ```
 
-### 4.4 Connector credential forms and private service registration
+### 2.4 Connector credential forms and private service registration
 
 > `credential/get|set`, `get` and `call` accept only the `mcp_server_id` (UUID), never the server name: resolve `.id` from `connectors.list()` by name, then pass it to all three. To keep the credential surface in focus, the snippets below omit that step.
 
@@ -297,7 +172,7 @@ await client.connectors.register({
 // await client.connectors.clearCredentials("weather-service", ["WEATHER_API_KEY"]);
 ```
 
-### 4.5 End-to-end connector OAuth authorization flow
+### 2.5 End-to-end connector OAuth authorization flow
 
 ```ts
 const connectorId = "github";
@@ -330,7 +205,7 @@ console.log(`Connector status: ${health.status}`);
 // await client.connectors.logout(connectorId);
 ```
 
-### 4.6 Dynamic marketplace source management
+### 2.6 Dynamic marketplace source management
 
 ```ts
 // 1. List configured marketplace sources
@@ -347,7 +222,7 @@ await client.refreshMarketplace(added.marketplace_id);
 await client.removeMarketplace(added.marketplace_id, /* cascade */ true);
 ```
 
-### 4.7 Bring-your-own-token connectors: GitHub / Baidu Netdisk
+### 2.7 Bring-your-own-token connectors: GitHub / Baidu Netdisk
 
 Marketplace entries use the same credential form as 4.4: when a market's `connectors.json` declares an entry as `auth_mode: "token"`, the installed connector provides its own credential form and needs no manual `register()` like 4.4's private service. The flow below uses allo's own `token-connectors` market (a zip archive hosted on ModelScope):
 
@@ -409,7 +284,7 @@ Calling before a credential is stored is fail-closed: the host returns `MCP_MISS
 
 > **Protocol version note (since fp-17)**: The `auth_mode` in entry manifests maps to `auth_transport` in low-level protocol summaries (`token` maps to `user_token`, `server-side` maps to `platform_proxy`); SDK client and catalogue data models maintain seamless backward compatibility.
 
-### 4.8 Catalogue search, highlight ranges and prompt hints
+### 2.8 Catalogue search, highlight ranges and prompt hints
 
 `store.search` supports multi-term matching: the query is split on whitespace and an entry matches when every term appears across its searchable fields (not necessarily within the same field). `store.searchWithHits` additionally returns the matched field name, detected language, and character-level highlight ranges; `store.searchInstalled` filters strictly within installed entries; `store.listStatus` probes the asynchronous readiness state of background markets. The complete contract specification is documented in the [TypeScript SDK reference](/en-US/docs/typescript-sdk) §3.3.
 
@@ -471,7 +346,7 @@ try {
 | Do not apply `ranges` across different text fields | Offset ranges strictly bind to the string identified by `field`; applying them to other strings causes slice misalignment or corruption. |
 | Do not highlight when `offLanguage: true` | The matched term resides in the alternate language text and does not exist in the rendered label; direct slicing causes misaligned markup. |
 
-### 4.9 Render entity cards per UI language (`fp-18`)
+### 2.9 Render entity cards per UI language (`fp-18`)
 
 Starting in `fp-18`, the catalog endpoints for installed entities (`agents`, `teams`, `skills`, `connectors`) return an identical set of optional display fields. Consumers can render titles, descriptions, tags, and prompt hints bilingually **without reading market source files**:
 
@@ -524,47 +399,9 @@ Display field consumption and boundary contract:
 | Do not assume display fields are always present | Market records frequently omit localized fields (only 15 of 268 skill entries declare a Chinese name); absent `display_*` fields conform to the protocol contract, and falling back to `name` is standard flow rather than an error branch. |
 | Do not assume the top-level single-language `description` matches the active UI locale | Connector index rows carry unconstrained locales in top-level `description` (210 of 283 rows are English); deterministic localized descriptions must be read exclusively from `display_description`. |
 
-## 5. Advanced workflows and pack materialization
+## 3. Advanced workflows and pack materialization
 
-### 5.1 Standalone run orchestration and CAS decision approval
-
-Standalone runs operate independently of interactive conversations, optimized for long-running autonomous workflows:
-
-```ts
-// 1. Trigger standalone agent batch task
-const receipt = await client.runs.agent({
-  agentId: "frontend-backend-experts",
-  goal: "Generate OpenAPI specifications and mock datasets for order service",
-});
-const runId = receipt.run_id;
-
-// 2. Subscribe to execution progress and intercept approval requests
-const runSub = await client.runs.follow(runId);
-try {
-  runSub.onEvent(async (event) => {
-    if (event.event_type === "approval.requested") {
-      // Intercept decision request and submit approval with three CAS optimistic lock versions
-      await client.runs.answerDecision({
-        runId,
-        stepId: event.step_id!,
-        attemptId: event.attempt_id!,
-        answer: "Approved: file writing authorized",
-        expectedExecutionVersion: event.expected_execution_version!,
-        expectedStepVersion: event.expected_step_version!,
-        expectedAttemptVersion: event.expected_attempt_version!,
-      });
-    }
-  });
-
-  // 3. Await terminal status and extract execution results
-  const result = await client.runs.result(runId);
-  console.log(`Run status: ${result.status}`);
-} finally {
-  runSub.close(); // Cleanly releases event subscription upon reaching terminal status
-}
-```
-
-### 5.2 Materializing expert and team resource packs to disk
+### 3.1 Materializing expert and team resource packs to disk
 
 ```ts
 import { exportAgent, exportTeam, materializePack } from "@flowy-agent-store/sdk";
@@ -587,7 +424,7 @@ const customResult = await materializePack(client, pack, "./exported-custom");
 console.log(`Custom materialized skills: ${customResult.writtenSkills.join(", ")}`);
 ```
 
-#### 5.2.1 Plugin-level assets exported alongside packages
+#### 3.1.1 Plugin-level assets exported alongside packages
 
 Starting with `fp-14` (`pack_format 2`), exported packages deliver `avatars/`, `bin/`, and `scripts/` sibling directories to support package scripts expecting standard plugin root layouts (e.g. `PLUGIN_ROOT/bin/init_task.py`):
 
@@ -617,7 +454,7 @@ if (client.initializeInfo?.capabilities.snapshot_assets) {
 └── scripts/check.sh
 ```
 
-#### 5.2.2 Categories and tags ride along (since pack_format 3)
+#### 3.1.2 Categories and tags ride along (since pack_format 3)
 
 Since `fp-16` (`pack_format 3`) the pack's display metadata ships with the definition. The scope is the **opposite of `assets`**: a category is a per-package declaration, so member packs carry their own values:
 
@@ -644,7 +481,7 @@ console.log(`resolved: ${categoryName(result.pack.category_id)}`);
 
 The installed catalogs read the same facts as the export face: `client.teams.list()` carries the package-level `tags` / `category_id`, and `client.skills.list()` carries `tags` taken from the market index row and fixed at import time — a later market-side edit only lands through a `store.update()`.
 
-#### 5.2.3 Per-entity icon reference consumption and materialization (since pack_format 4)
+#### 3.1.3 Per-entity icon reference consumption and materialization (since pack_format 4)
 
 Starting in `fp-19` (`pack_format 4`), referenced skills (`skills[].icon`) and connectors (`connectors[].icon`) within an `ExpertPack` can carry independent icon relative paths. The pack payload carries path strings only; retrieving binary bytes requires routing through the appropriate interface based on each entity's addressing coordinate frame:
 
@@ -691,7 +528,7 @@ for (const conn of pack.connectors ?? []) {
 └── avatars/connectors/github.svg   ← Connector icon materialized to snapshot asset path
 ```
 
-#### 5.2.4 Exporting the new version after switching the market source
+#### 3.1.4 Exporting the new version after switching the market source
 
 Export reads the **installed snapshot**; switching the market source only refreshes the catalogue.
 To export the new resources, align the installed entry first:
@@ -720,15 +557,10 @@ Boundaries:
 - a missing entry is an error — it never installs;
 - if the market changes content **without bumping `version`**, `update_available` is false and this option does nothing; the publisher must bump `version`, otherwise the immutable-snapshot digest conflict rejects the import (uninstall/reinstall does not help).
 
-### 5.3 Workspace management and reading internal skill files
+### 3.2 Reading internal skill files
 
 ```ts
-// 1. Manage safe workspace paths
-const workspaces = await client.workspaces.list();
-const newWorkspace = await client.workspaces.create("/abs/path/to/project");
-await client.workspaces.revoke(newWorkspace.workspace_id); // Soft revocation without deleting disk files
-
-// 2. Read skill files (governed by host skill_files capability bit)
+// Read skill files (governed by the host skill_files capability)
 if (client.initializeInfo?.capabilities.skill_files) {
   const inventory = await client.skills.files("release-notes");
   for (const file of inventory.files) {
@@ -742,52 +574,9 @@ if (client.initializeInfo?.capabilities.skill_files) {
 }
 ```
 
-### 5.4 Host tool domain tailoring and security policies
+## 4. Host architecture and production engineering
 
-Tailor host tool capabilities dynamically via environment variables:
-
-```ts
-import { launchHarness } from "@flowy-agent-store/sdk";
-
-// Inject tool policy via AGENT_STORE_TOOLS to override host defaults
-const harness = await launchHarness({
-  client: { name: "sandboxed-client", version: "1.0.0" },
-  env: {
-    AGENT_STORE_TOOLS: JSON.stringify({
-      web: true,       // Allow web search and read-only fetching
-      computer: false, // Disable desktop mouse/keyboard control
-      browser: false,  // Disable browser automation
-      domains: {
-        cron: false,
-        meeting: false,
-        knowledge: false,
-        learning: false,
-        media: false,
-        companion: false,
-        requirement: false,
-      },
-    }),
-  },
-});
-
-try {
-  const store = await harness.listStore();
-  console.log(`Loaded items under restriction: ${store.items.length}`);
-} finally {
-  await harness.close();
-}
-```
-
-| Rule property | Operational mechanism and constraints |
-| --- | --- |
-| Value format | Valid JSON string matching the `[tools]` structure in `config.toml` |
-| Precedence | Environment variable **replaces entirety** of `[tools]` in config file without recursive merge |
-| Fallback behavior | Server logs warnings and falls back to config file if JSON parsing fails |
-| Lifecycle | Evaluated once during process bootstrap; automatically active in each `launchHarness` instance |
-
-## 6. Host architecture and production engineering
-
-### 6.1 Transport layer and communication protocol selection
+### 4.1 Transport layer and communication protocol selection
 
 The SDK supports two transport implementations suited for different architectural scenarios:
 
@@ -825,9 +614,9 @@ const store = await httpClient.listStore();
 console.log(`HTTP supported method count: ${Object.keys(httpRouteTable()).length}`);
 ```
 
-### 6.2 Diverse host integration patterns
+### 4.2 Diverse host integration patterns
 
-#### 6.2.1 Persistent data directory hosting (production and testing)
+#### 4.2.1 Persistent data directory hosting (production and testing)
 
 ```ts
 import { launchHarness } from "@flowy-agent-store/sdk";
@@ -848,7 +637,7 @@ try {
 }
 ```
 
-#### 6.2.2 Host and client separated (startHost plus an external client)
+#### 4.2.2 Host and client separated (startHost plus an external client)
 
 ```ts
 import { startHost } from "@flowy-agent-store/sdk";
@@ -876,7 +665,7 @@ try {
 }
 ```
 
-#### 6.2.3 Web browser and Electron hybrid architectures
+#### 4.2.3 Web browser and Electron hybrid architectures
 
 ```ts
 // Mode A: Web browser (connects to existing daemon; cannot spawn processes)
@@ -897,14 +686,14 @@ await webClient.connect();
 // Main process manages binaries and paths; renderer only receives socket URLs, protecting secrets
 ```
 
-### 6.3 Structured error handling and exponential backoff retry
+### 4.3 Structured error handling and exponential backoff retry
 
 ```ts
 import { withRetry } from "@flowy-agent-store/client";
 import { AppServerError, formatError, isRetryableTransportError } from "@flowy-agent-store/protocol";
 
 // Mode A: Exponential backoff retry with jitter for idempotent operations
-const runDetails = await withRetry(() => client.runs.get("run-12345"), {
+const probe = await withRetry(() => client.connectors.test("github"), {
   maxAttempts: 4,
   baseDelayMs: 500,
   maxDelayMs: 5000,
@@ -915,15 +704,15 @@ const runDetails = await withRetry(() => client.runs.get("run-12345"), {
 
 // Mode B: Deterministic branching based on structured AppServerError codes
 try {
-  await client.runs.result("run-12345");
+  await client.connectors.call("github", "list_issues", { limit: 5 });
 } catch (error) {
   if (error instanceof AppServerError) {
     switch (error.code) {
-      case "connector_unavailable":
-        console.error("Connector offline or unauthenticated; prompt user to reconnect");
+      case "authorization_required":
+        console.error("Connector is not authorised; prompt the user to reconnect");
         break;
-      case "agent_not_installed":
-        console.error("Target expert not installed locally");
+      case "connector_unreachable":
+        console.error("Connector unreachable; the server may be down");
         break;
       default:
         console.error(`App Server error [${error.code}]:`, formatError(error));
@@ -936,10 +725,9 @@ try {
 }
 ```
 
-### 6.4 Production guidelines and operational safeguards
+### 4.4 Production guidelines and operational safeguards
 
-- **Data directory exclusive lock**: A given `dataDir` holds an exclusive filesystem lock; multiple concurrent processes cannot share the same directory. Multi-instance testing requires distinct paths.
-- **Asynchronous prompt acceptance**: `conversations.send` returning `accepted: true` denotes queued ingestion, not completed inference; streaming responses require event subscriptions or polling `is_processing`.
+- **Exclusive data directory**: one data directory belongs to one host instance; tests and multi-instance setups use isolated paths.
 - **Marketplace background warming**: On cold starts, `store/list` does not block for archive unpacks; poll `markets_pending` until false when an empty catalog is received.
 - **Initial connector state**: Newly imported connectors default to `disabled`; high-level `store.install` automatically handles enablement and connectivity verification.
 - **Upgrade lifecycle conventions**: Earlier releases followed an uninstall-then-reinstall (`uninstall_reinstall`) workflow; starting from `0.1.0-beta.8`, store entries recommend in-place atomic updates via `store.update()`.

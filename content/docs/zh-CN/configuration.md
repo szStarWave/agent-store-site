@@ -306,7 +306,7 @@ requirement = false
 AGENT_STORE_TOOLS='{"computer":false,"domains":{"knowledge":false}}' agent-store
 ```
 
-完整调用范例请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §5.4。
+工具策略的作用范围由宿主决定，SDK 侧的调用方式请参阅 [TypeScript SDK 接口](/zh-CN/docs/typescript-sdk) §8。
 
 ## `connector_proxy`
 
