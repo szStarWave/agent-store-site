@@ -1080,7 +1080,7 @@ and `syncToMarketVersion` live on `ExportOptions` — see §4.4.
 #### Switched the market source, but the export is still the old version?
 
 **Yes — export reads the locally installed snapshot; the market source only changes the catalogue.**
-Editing `config.toml` to point at the new `index.json` and refreshing the market does not replace
+Pointing the marketplace at the new `index.json` and refreshing does not replace
 the installed expert/team. To export the new resources, update the installed entry first:
 
 ```ts

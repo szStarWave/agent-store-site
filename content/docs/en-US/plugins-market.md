@@ -11,16 +11,16 @@ Importing a plugin converts assets into standardized, reusable component definit
 | Component Type | Declaration Path | Runtime Mounting | State & Boundary |
 | --- | --- | --- | --- |
 | Expert (AgentDefinition) | `agents` array in `plugin.json` | Selected as active role via Preset mechanism at session initialization | Possesses dedicated system prompts and role constraints; maintains no independent session state |
-| Team (AgentTeamDefinition) | `teams` array in `plugin.json` | Loaded from roster; Leader dynamically derives a Planned DAG | Fixed member collaboration with fine-grained step concurrency and dynamic re-planning |
+| Team (AgentTeamDefinition) | `teams` array in `plugin.json` | The snapshot records member references; orchestration is the application's job | Not executed inside this SDK |
 | Skill (SkillDefinition) | `skills/<slug>/SKILL.md` | Injected into reasoning context dynamically on demand or via model routing | Atomic capability extension; does not establish independent conversational sessions |
 | Connector (ConnectorDefinition) | `connectors/<slug>/mcp.json` | Physical socket connection established by MCP Client after permission check | Strictly adheres to MCP standard; sensitive credentials physically stored in local vaults |
-| Command (CommandDefinition) | `commands` array in `plugin.json` | Invoked directly by user via `/cmd` syntax to expand prompt templates | Stateless task shortcut expanding into conversational prompts |
+| Command (CommandDefinition) | `commands` array in `plugin.json` | Not parsed by this SDK | Handled by the application above |
 
 ---
 
 ## 2. Marketplace Protocols & Configuration
 
-Marketplace sources are declared in [`~/.agent-store/config.toml`](/en-US/docs/configuration) across six supported `source_kind` protocols:
+Marketplace sources are declared through `market/add`, across six supported `source_kind` protocols:
 
 | source_kind | Source Format | Cache Verification | Target Scenario |
 | --- | --- | --- | --- |
@@ -93,7 +93,7 @@ The three primary manifest formats and directory layouts supported are:
 | --- | --- | --- | --- |
 | Expert Plugin Manifest | `.codebuddy-plugin/plugin.json` | `name`, `version`, `agents`, `teams`, `commands` | Encapsulates system prompts, model preferences, and bound skills |
 | Skill Marketplace Manifest | `.codebuddy-skill/marketplace.json` | `name`, `skills` (with `id`, `name`, `source`) | Each skill lives in `skills/<slug>/` containing `SKILL.md` |
-| Connector Marketplace Manifest | `.codebuddy-connector/connectors.json` | `name`, `connectors` (with `id`, `source`) | Each connector lives in `connectors/<slug>/` containing `mcp.json` |
+| Connector entry | `mcp.json` at the entry root | `mcpServers` keyed by connector id | Each connector lives in its own entry directory; `mcp.json` declares the transport and launch parameters |
 
 ---
 
@@ -115,9 +115,9 @@ Developers can integrate custom MCP servers without publishing them to the publi
 
 | Integration Path | Storage Target | Active Scope | Best Suited For |
 | --- | --- | --- | --- |
-| Static `~/.agent-store/mcp.json` declaration | **No database record**; read at host startup | All host sessions | Private local services and developer debugging |
-| Dynamic HTTP management API | `mcp_servers` database table | Bound in explicit session or run | Self-hosted services requiring connection testing and OAuth |
-| Marketplace / plugin package import | Written to `mcp_servers` upon installation | Same as above | Packaged assets intended for team or community distribution |
+| `--mcp-servers <file>` declaration at startup | Written to `runtime-state.json` and restored on restart | The current host instance | Private local services and developer debugging |
+| Dynamic `connector/register` | Written to `runtime-state.json` | The current host instance | Self-hosted services requiring connection testing and OAuth |
+| Marketplace / plugin package import | Written to `runtime-state.json` on installation | Same as above | Packaged assets intended for team or community distribution |
 
 Three transport configurations are supported within the `transport` object:
 
@@ -236,7 +236,7 @@ The system enforces strict zero-leakage and sanitization rules when managing sen
 
 - **`secret:<KEY>` Reference Pattern**: Plaintext tokens are strictly forbidden in connector manifests; use `secret:NAME` identifiers instead;
 - **Local Credential Enclave**: Actual secrets reside exclusively in OS-protected vaults (e.g. DPAPI / Keychain / encrypted local data files);
-- **Connector Proxy Access Control**: Controlled via `[connector_proxy]` in `~/.agent-store/config.toml`:
+- **Call permission**: this SDK implements no call policy; `connector/call` proxies straight to the registered connector and the application decides who may call:
   - `enabled = false`: Blocks all proxy tool execution requests;
   - `enabled = true`: Allows enabled connectors to execute tools; granular `allow` and `deny` lists can be configured;
 - For detailed proxy parameters, see [Configuration](/en-US/docs/configuration).

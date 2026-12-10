@@ -1,83 +1,78 @@
 # Compatibility matrix
 
-This document details supported host environments, ingestion specifications for external assets, and the compatibility rating taxonomy.
+This page covers supported runtimes, asset import rules, and the compatibility status model.
 
 ## Platforms
 
-**No precompiled binaries are distributed as of 2026-12-05.** The SDK is plain JavaScript published to npm: any system with **Node.js ≥ 22** (or Bun 1.1+) can run it, with no per-platform build and no native addon.
+**As of 2026-12-05 no prebuilt binaries are distributed.** The SDK is a pure JavaScript package published on npm; any system running **Node.js 22 or newer** works, with no platform build differences and no native extensions.
 
-| OS | Architecture | Status |
+| Operating system | Architecture | Status |
 | --- | --- | --- |
-| Windows | x86_64 | Published |
-| macOS | Apple silicon (aarch64) | Not available |
-| macOS | Intel (x86_64) | Not available |
-| Linux | x86_64 | Not available |
-| Linux | aarch64 | Not available |
+| Windows | x86_64 | Supported |
+| macOS | Apple silicon (aarch64) | Supported |
+| macOS | Intel (x86_64) | Supported |
+| Linux | x86_64 | Supported |
+| Linux | aarch64 | Supported |
 
-> The website download button detects the client platform; non-Windows x64 clients are redirected to the GitHub Releases listing.
+> The only requirement is Node.js 22 or newer. Filesystem capability comes from Node.js, so there is no platform-specific build output.
 
 ## Source formats
 
-| Source | Import path | Compatibility you may get |
+| Source | Import path | Possible compatibility status |
 | --- | --- | --- |
 | CodeBuddy Plugin | Importer → PluginSnapshot | `compatible` / `compatible-with-adapter` / `manual-review` |
-| WorkBuddy Skill | Importer → PluginSnapshot | `compatible` (attached scripts are imported for storage, never executed) |
+| WorkBuddy Skill | Importer → PluginSnapshot | `compatible` (attached scripts are stored, never executed automatically) |
 | WorkBuddy Connector | Importer → PluginSnapshot | `compatible-with-adapter` (MCP); `manual-review` (CLI connectors) |
-| Unconfirmed-license resources | marked `pending-legal-review` | excluded from public distribution |
+| Unverified licensing | Marked `pending-legal-review` | Excluded from public distribution |
 
-### What the compatibility status means
+### What the statuses mean
 
-Compatibility statuses define the operational readiness and adapter boundary of an asset within this product, rather than its native capabilities in upstream environments:
+A compatibility status describes how usable an asset is in this product and where the adapter boundary sits, not what the asset does in its original host:
 
 | Status | Meaning |
 | --- | --- |
-| `compatible` | Syntax and execution semantics are natively supported |
-| `compatible-with-adapter` | Operational after adapter protocol transformation (e.g. MCP connectors mapped into tool namespaces) |
-| `manual-review` | Requires manual security inspection prior to activation (e.g. CLI connectors, Hooks, LSP servers) |
-| `unsupported` | Explicitly unsupported in the current runtime |
-| `pending-legal-review` | Copyright or redistribution rights are unverified; excluded from public markets and default bundles |
+| `compatible` | Structure and semantics are natively supported |
+| `compatible-with-adapter` | Usable through protocol translation (for example, an MCP connector injected through the tool namespace) |
+| `manual-review` | Requires human security review before it can be enabled (for example, CLI connectors, hooks, LSP services) |
+| `unsupported` | Explicitly unsupported in this environment |
+| `pending-legal-review` | Copyright or redistribution rights are unresolved; excluded from public marketplaces and default installs |
 
-### Three-dimensional orthogonal assessment system
+### Three orthogonal dimensions
 
-The single status displayed in the UI represents an aggregated view. The ingestion report evaluates three orthogonal dimensions to avoid conflating "convertible" with "verified runnable":
+The status shown in a UI is a composite. The import report evaluates three independent dimensions, so that "semantically convertible" is never mistaken for "able to run":
 
 | Dimension | Values | Question it answers |
 | --- | --- | --- |
-| `semantic_status` | The status enum listed above | Can domain semantics be fully preserved? |
-| `runtime_status` | `not-verified` → `adapter-verified` → `runtime-verified` → `release-eligible` | Have the adapter and runtime verified execution? |
-| `distribution_status` | `local-only` | Is local installation and redistribution permitted? |
+| `semantic_status` | The status enum above | Whether the asset's semantics survive import intact |
+| `runtime_status` | `not-verified` → `adapter-verified` → `runtime-verified` → `release-eligible` | Whether the adapter and runtime have been verified |
+| `distribution_status` | `local-only` | Whether install and redistribution are allowed |
 
-> Components are marked runnable only upon reaching `runtime-verified` status and passing release gates; `pending-legal-review` takes highest precedence and overrides all distribution flags. Note: Catalog interfaces use hyphenated identifiers (e.g. `compatibility_status`), while ingestion reports use underscored keys mapping to the same enum.
+> A component is marked runnable only when it reaches `runtime-verified` and passes the release gate; `pending-legal-review` takes precedence over every distribution state. Catalog APIs use hyphenated names (such as `compatibility_status`) while import reports use underscored fields; both map to the same enum.
 
 ## Connectors
 
-Connectors (MCP Servers) are managed by the local host, which owns network connections and credentials to invoke tools on behalf of callers. Access controls are strictly bifurcated into two planes:
+A connector (MCP server) is managed by the host, which owns the connection and the credentials and executes tools on the caller's behalf. Methods split into two faces:
 
-| Face | Methods | Needs host authorization? |
+| Face | Methods | Notes |
 | --- | --- | --- |
-| **Read face** (catalog / status / probe) | `connector/list`, `connector/get`, `connector/status`, `connector/test` | No. `connector/get` and `connector/test` provide JSON Schemas for tool parameter validation |
-| **Call face** (actually runs a tool) | `connector/call` | **Yes.** The host `[connector_proxy]` setting is disabled by default; when enabled, active connectors become invocable, subject to granular `allow` / `deny` filtering (see [Configuration file](/en-US/docs/configuration)) |
+| Read face (catalog / status / probe) | `connector/list`, `connector/get`, `connector/status`, `connector/test` | Served directly by the host, with no policy layer |
+| Call face (executes a tool) | `connector/call` | Proxied straight to the registered connector with no policy interception; whether a caller may invoke it is the application's decision |
 
-- **Supported Transports**: Full support for stdio, Streamable HTTP, and standard SSE transports.
-- **Credential Isolation**: OAuth flows implement standard PKCE Loopback; access tokens reside in secure storage. Environmental secrets configured in `mcp.json` (`env`/`headers`) use `secret:NAME` references, injected only into child process memory during startup.
-- **Invocation Addressing**: Callers reference connectors exclusively via registered identifiers, preventing arbitrary upstream URLs, shell commands, or injected request headers.
+- **Transports**: stdio, Streamable HTTP, and SSE. The shape is fixed at registration time (`command` for stdio, `url` plus `type` for remote).
+- **Credential boundary**: stdio connectors receive credentials as environment variables; remote connectors build request headers from the `credential_headers` templates declared at registration, with `MCP_AUTHORIZATION` as the default `Authorization` header. Values are stored with AES-256-GCM in a separate file, and read APIs return key names and configuration state only.
+- **Addressing**: callers address a registered connector id only. URLs, commands, and headers cannot be supplied at call time; they are declared at registration.
 
 ### Runtime status
 
-`connector/status` returns the precise operational lifecycle state, evaluated deterministically according to the following precedence:
+`connector/status` reports the pool's actual state:
 
 | Order | Condition | Status |
 | --- | --- | --- |
-| 1 | Connector is explicitly disabled | `installed` |
-| 2 | Most recent physical probe failed | `error` |
-| 3 | Requires OAuth authentication that is not yet granted | `authorization_required` |
-| 4 | Most recent physical probe succeeded | `connected` |
-| 5 | Other states (enabled and authenticated, but not yet verified by a probe) | `configured` |
+| 1 | A live connection exists in the pool | `connected` |
+| 2 | Otherwise | `disconnected` |
 
-> The `connected` state requires both valid authentication and a successful physical probe. If authenticated but communication fails, the status falls back to `configured` or `error`.
->
-> Invocations should rely on `connector/status` for real-time readiness; `connector/list` provides a lightweight summary without active OAuth verification.
+> Connections are established on first use. `connector/test` drops any cached connection and dials again, which makes it a usable health probe; its result carries `ok`, `tool_count`, and a `code` on failure.
 
 ## Non-goals (V1)
 
-Cloud execution, multi-tenancy, high-availability clusters (HA), marketplace administrative portals, signed hot-update systems, and arbitrary untrusted Hook or executable execution are outside the scope of V1.
+Hosted execution, multi-tenancy, high-availability orchestration, a marketplace review console, and signed hot updates are outside this SDK. Connector call policy, tool-domain trimming, conversation orchestration, and model calls belong to the application as well.

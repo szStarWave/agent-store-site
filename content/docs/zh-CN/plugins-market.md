@@ -11,16 +11,16 @@ Flowy Agent Store 原生支持插件（Plugin）与插件市场（Marketplace）
 | 组件类型 | 声明位置 | 运行时挂载机制 | 状态与执行边界 |
 | --- | --- | --- | --- |
 | 专家（AgentDefinition） | `plugin.json` 中的 `agents` 数组 | 会话启动时通过 Preset 机制选定为当前角色 | 具备独立提示词与角色约束，不独立持久化状态 |
-| 专家团（AgentTeamDefinition） | `plugin.json` 中的 `teams` 数组 | 启动时加载名册，Leader 动态生成 Planned DAG | 固定成员名册协同，各步骤并发执行与动态重规划 |
+| 专家团（AgentTeamDefinition） | `plugin.json` 中的 `teams` 数组 | 快照只记录成员引用，编排由上层实现 | 不在本 SDK 内执行 |
 | 技能（SkillDefinition） | `skills/<slug>/SKILL.md` | 会话提问时按需声明或由模型自动路由 | 仅作为原子能力扩展注入上下文，不维护独立会话 |
 | 连接器（ConnectorDefinition） | `connectors/<slug>/mcp.json` | 经权限栅栏校验后由 MCP 客户端建立物理连接 | 严格遵循 MCP 规范，敏感凭据由本地金库物理托管 |
-| 命令（CommandDefinition） | `plugin.json` 中的 `commands` 数组 | 用户输入 `/cmd` 指令时直接激活 Prompt 模板 | 无状态交互快捷指令，展开为常规对话提示词 |
+| 命令（CommandDefinition） | `plugin.json` 中的 `commands` 数组 | 本 SDK 不解析该字段 | 由上层应用处理 |
 
 ---
 
 ## 2. 市场源协议与配置规范
 
-市场源通过 [`~/.agent-store/config.toml`](/zh-CN/docs/configuration) 进行声明，支持六种 `source_kind` 协议：
+市场源通过 `market/add` 声明，支持六种 `source_kind`：
 
 | source_kind | 声明协议格式 | 缓存更新机制 | 适用分发场景 |
 | --- | --- | --- | --- |
@@ -93,7 +93,7 @@ source = "https://www.modelscope.cn/models/me9rez/flowy-marketplace/resolve/mast
 | --- | --- | --- | --- |
 | 专家插件清单 | `.codebuddy-plugin/plugin.json` | `name`, `version`, `agents`, `teams`, `commands` | 包含专家系统提示词模板、模型推荐参数与专属技能挂载声明 |
 | 技能市场清单 | `.codebuddy-skill/marketplace.json` | `name`, `skills` (包含 `id`, `name`, `source`) | 每个技能独立放置于 `skills/<slug>/`，必须包含 `SKILL.md` |
-| 连接器市场清单 | `.codebuddy-connector/connectors.json` | `name`, `connectors` (包含 `id`, `source`) | 每个连接器独立放置于 `connectors/<slug>/`，必须包含 `mcp.json` |
+| 连接器条目 | 条目根目录的 `mcp.json` | `mcpServers`（键为连接器 id） | 每个连接器独立放置于条目目录，`mcp.json` 声明传输与启动参数 |
 
 ---
 
@@ -115,9 +115,9 @@ source = "https://www.modelscope.cn/models/me9rez/flowy-marketplace/resolve/mast
 
 | 接入途径 | 存储落点 | 生效作用域 | 最佳适用场景 |
 | --- | --- | --- | --- |
-| `~/.agent-store/mcp.json` 本机静态配置 | **不写入数据库**；宿主启动时自动加载 | 当前宿主的所有会话 | 本机私有服务、开发者本地调试 |
-| HTTP 管理接口动态注册 | `mcp_servers` 数据表 | 会话或 Run 中显式绑定 | 自研/私有部署服务，支持连通性探测与 OAuth 鉴权 |
-| 市场 / 插件分发包导入 | 安装后写入 `mcp_servers` 数据表 | 同上 | 面向团队组织或社区公开发布的集成包 |
+| `--mcp-servers <file>` 启动声明 | 写入 `runtime-state.json`，重启后恢复 | 当前宿主实例 | 本机私有服务、开发者本地调试 |
+| `connector/register` 动态注册 | 写入 `runtime-state.json` | 当前宿主实例 | 自研/私有部署服务，支持连通性探测与 OAuth 鉴权 |
+| 市场 / 插件分发包导入 | 随安装写入 `runtime-state.json` | 同上 | 面向团队组织或社区公开发布的集成包 |
 
 传输层支持三种标准形态（`transport` 载荷结构）：
 
@@ -236,7 +236,7 @@ tags: ["crawler", "html", "parser"]
 
 - **`secret:<KEY>` 占位符机制**：连接器配置中禁止硬编码明文密钥，统一采用 `secret:NAME` 格式；
 - **安全金库隔离存储**：实际明文仅持久化在本地受操作系统保护的安全存储（如 DPAPI / Keychain / 加密数据文件）中；
-- **反向代理权限控制**：通过 `~/.agent-store/config.toml` 中的 `[connector_proxy]` 控制工具执行权限：
+- **调用权限**：本 SDK 不实现调用策略，`connector/call` 直接代理到已注册连接器，是否允许由上层应用决定：
   - `enabled = false`：完全禁止外部代理调用工具；
   - `enabled = true`：允许已启用的连接器执行工具；可进一步配置 `allow` 与 `deny` 名单执行细粒度白名单过滤；
 - 详细配置参数详见 [配置文件](/zh-CN/docs/configuration)。

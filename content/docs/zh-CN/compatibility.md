@@ -1,20 +1,20 @@
 # 兼容性矩阵
 
-本文阐述 Flowy Agent Store 的运行环境支持范围、资源导入规范与资产兼容性状态评定体系。
+本文说明运行环境支持范围、资源导入规范与资产兼容性状态评定体系。
 
 ## 平台
 
-**2026-12-05 起不再分发任何预编译二进制。** SDK 是纯 JavaScript 包，随 npm 发布，凡支持 **Node.js ≥ 22**（或 Bun 1.1+）的系统都可运行，无平台构建差异、无原生扩展。
+**2026-12-05 起不再分发任何预编译二进制。** SDK 是纯 JavaScript 包，随 npm 发布，凡支持 **Node.js ≥ 22** 的系统都可运行，无平台构建差异、无原生扩展。
 
 | 操作系统 | 架构 | 状态 |
 | --- | --- | --- |
-| Windows | x86_64 | 已发布 |
-| macOS | Apple 芯片（aarch64） | 未提供 |
-| macOS | Intel（x86_64） | 未提供 |
-| Linux | x86_64 | 未提供 |
-| Linux | aarch64 | 未提供 |
+| Windows | x86_64 | 支持 |
+| macOS | Apple 芯片（aarch64） | 支持 |
+| macOS | Intel（x86_64） | 支持 |
+| Linux | x86_64 | 支持 |
+| Linux | aarch64 | 支持 |
 
-> 官网下载模块自动检测客户端操作系统；非 Windows x64 环境将重定向至 GitHub Releases 发布列表。
+> 唯一的运行前提是 Node.js ≥ 22；文件系统能力由 Node.js 提供，不涉及平台相关的编译产物。
 
 ## 来源格式
 
@@ -47,37 +47,32 @@ UI 呈现的状态为综合视图。导入报告从三个正交维度独立评�
 | `runtime_status` | `not-verified` → `adapter-verified` → `runtime-verified` → `release-eligible` | 适配层与核心运行时是否完成验证 |
 | `distribution_status` | `local-only` | 是否允许安装与再分发 |
 
-> 组件仅在满足 `runtime-verified` 且通过发布门禁的前提下才标记为可运行；`pending-legal-review` 具备最高优先级，将覆盖所有分发状态（即导入成功不代表具备执行条件）。注：目录接口使用连字符命名（如 `compatibility_status`），导入报告内部则使用下划线字段，两者映射同一状态枚举。
+> 组件仅在满足 `runtime-verified` 且通过发布门禁的前提下才标记为可运行；`pending-legal-review` 具备最高优先级，将覆盖所有分发状态。目录接口使用连字符命名（如 `compatibility_status`），导入报告内部使用下划线字段，两者映射同一状态枚举。
 
 ## 连接器
 
-连接器（MCP Server）由本地宿主统一管理网络连接与敏感凭据，代表调用方执行工具能力。访问权限严格划分为两套访问面：
+连接器（MCP Server）由宿主管理连接与凭据，代表调用方执行工具能力。方法分为两类：
 
-| 面 | 方法 | 需要宿主授权吗 |
+| 面 | 方法 | 说明 |
 | --- | --- | --- |
-| **读面**（目录 / 状态 / 探测） | `connector/list`、`connector/get`、`connector/status`、`connector/test` | 否。`connector/get` 与 `connector/test` 附带工具参数 JSON Schema，供调用方校验参数结构 |
-| **调用面**（真正执行工具） | `connector/call` | **是**。宿主配置中的 `[connector_proxy]` 默认处于关闭状态；开启后已启用的连接器方可被调用，支持通过 `allow` / `deny` 名单执行细粒度权限过滤（详见 [配置文件](/zh-CN/docs/configuration)） |
+| 读面（目录 / 状态 / 探测） | `connector/list`、`connector/get`、`connector/status`、`connector/test` | 宿主直接响应，不经过策略层 |
+| 调用面（真正执行工具） | `connector/call` | 宿主直接代理到已注册的连接器，不做策略拦截；是否允许调用由上层应用决定 |
 
-- **传输协议支持**：支持 stdio、Streamable HTTP 以及标准 SSE 传输。
-- **凭据隔离边界**：OAuth 流程遵循标准 PKCE Loopback 协议，访问令牌注入本地安全存储；`mcp.json` 中配置的 `env` 与 `headers` 采用 `secret:NAME` 格式引用，仅在子进程启动时动态注入运行时内存。
-- **安全调用寻址**：调用方仅允许按已注册的连接器 ID 发起请求，禁止直接指定上游 URL、本地命令或请求头参数，通信目标严格以宿主配置为准。
+- **传输协议**：支持 stdio、Streamable HTTP 与 SSE。传输形态在注册时确定（`command` 为 stdio，`url` 加 `type` 为远端）。
+- **凭据边界**：stdio 连接器的凭据以环境变量注入子进程；远端连接器按注册时声明的 `credential_headers` 模板拼装请求头，未声明时 `MCP_AUTHORIZATION` 作为 `Authorization`。凭据以 AES-256-GCM 存于独立文件，读取接口只返回键名与配置状态。
+- **调用寻址**：调用方只能按已注册的连接器 id 发起请求，不能在调用时指定 URL、命令或请求头；这些只能在注册时声明。
 
 ### 运行时状态
 
-`connector/status` 返回连接器的精确生命周期状态，系统严格按以下判定优先级顺序计算（`connector/list` 则返回轻量级摘要视图）：
+`connector/status` 返回连接池中的实际状态：
 
 | 顺序 | 条件 | 状态 |
 | --- | --- | --- |
-| 1 | 连接器已被禁用 | `installed` |
-| 2 | 最近一次物理探测失败 | `error` |
-| 3 | 声明了 OAuth 鉴权且尚未完成授权 | `authorization_required` |
-| 4 | 最近一次物理探测成功 | `connected` |
-| 5 | 其余状态（已启用且鉴权正常，但尚未完成有效探测） | `configured` |
+| 1 | 池中有存活连接 | `connected` |
+| 2 | 其余情况 | `disconnected` |
 
-> `connected` 状态的充要条件为：鉴权就绪且最近一次物理探测成功。若仅完成鉴权但通信异常，状态将标为 `configured`（未探测成功）或 `error`（探测失败）。
->
-> 判断调用可用性应以 `connector/status` 为准；`connector/list` 中的状态为摘要视图，不进行实时 OAuth 鉴权检测。
+> 连接在首次用到时建立。`connector/test` 会先丢弃缓存连接再重新建连，因此可作为健康探测；探测结果带 `ok`、`tool_count` 与失败时的 `code`。
 
 ## 非目标（V1）
 
-云端托管执行、多租户隔离、高可用编排（HA）、市场审核管理后台、代码签名热更新体系以及任意非受控 Hook/可执行文件执行，均不在 V1 版本支持范围内。
+云端托管执行、多租户隔离、高可用编排、市场审核后台与代码签名热更新不在本 SDK 范围内。连接器调用策略、工具域裁剪、会话编排与模型调用同样属于上层应用，由上层自行实现。

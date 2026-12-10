@@ -2,7 +2,7 @@
 
 > 一句话：`npm i @flowy-agent-store/sdk`，在你的进程内启动商店宿主，浏览与安装资产，然后直接调用 MCP 工具。
 >
-> **2026-12-05 起**：SDK 不再携带、也不再下载任何可执行文件。宿主是纯 JS 的同进程实现，没有子进程、不占端口。
+> **2026-12-05 起**：SDK 不再携带、也不再下载任何可执行文件。宿主以 npm 包分发，由当前进程加载；默认 `memory` 传输不占端口，`ws` 传输才绑定回环地址。
 
 ---
 
@@ -19,7 +19,7 @@
 npm i @flowy-agent-store/sdk
 ```
 
-一次安装会带来四个包：`schema`（协议类型）、`client`（传输与子客户端）、`runtime-node`（宿主实现）、`sdk`（装配与生命周期）。
+一次安装会带来四个包：`protocol`（类型契约与编解码）、`client`（传输与子客户端）、`runtime-node`（宿主实现）、`sdk`（启动封装与导出助手）。
 
 ---
 
@@ -39,7 +39,7 @@ const items = await harness.store.list();
 const experts = await harness.store.search("", { kind: "agent" });
 ```
 
-`launchHarness()` 默认使用 **in-memory transport**：SDK 直接调用宿主的方法表，不建监听端口。握手仍然走 `fp-22` 协议，所以 `harness` 就是一个已连接的 `AppServerClient`。
+`launchHarness()` 默认使用 **in-memory transport**：SDK 直接调用宿主的方法表，不建监听端口。握手遵循 `fp-23` 协议指纹，`harness` 就是一个已连接的 `AppServerClient`。
 
 ---
 

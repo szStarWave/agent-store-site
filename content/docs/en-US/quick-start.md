@@ -2,7 +2,7 @@
 
 > In one line: `npm i @flowy-agent-store/sdk`, start the store host inside your own process, browse and install assets, then call MCP tools directly.
 >
-> **As of 2026-12-05** the SDK neither ships nor downloads an executable. The host is plain JavaScript, in-process: no child process, no port.
+> **As of 2026-12-05** the SDK neither ships nor downloads an executable. The host ships as an npm package loaded by the current process; the default `memory` transport binds no port, and only `ws` binds a loopback address.
 
 ---
 
@@ -19,7 +19,7 @@
 npm i @flowy-agent-store/sdk
 ```
 
-One install brings four packages: `schema` (protocol types), `client` (transport and sub-clients), `runtime-node` (the host), `sdk` (wiring and lifecycle).
+One install brings four packages: `protocol` (type contracts and codecs), `client` (transports and subclients), `runtime-node` (the host), `sdk` (launch helpers and export utilities).
 
 ---
 
@@ -39,7 +39,7 @@ const items = await harness.store.list();
 const experts = await harness.store.search("", { kind: "agent" });
 ```
 
-`launchHarness()` uses the **in-memory transport** by default: the SDK calls the host's method table directly and binds no port. The handshake is still `fp-22`, so `harness` is a connected `AppServerClient`.
+`launchHarness()` uses the **in-memory transport** by default: the SDK calls the host's method table directly and binds no port. The handshake follows the `fp-23` fingerprint, so `harness` is a connected `AppServerClient`.
 
 ---
 
