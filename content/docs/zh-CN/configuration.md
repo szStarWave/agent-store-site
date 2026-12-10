@@ -50,6 +50,8 @@ source = "https://example.com/wb-market/connectors/index.json"
 | `port` | 整数 | `0` | 监听端口，`0` 表示由系统分配 |
 | `auth_token` | 字符串 | 无 | 设置后 WS 握手与 HTTP 路由都校验该令牌，缺省不校验 |
 
+> 开了令牌校验后，请求没带令牌或带错令牌返回 `unauthorized`（HTTP 401），`details.phase` 标出被拒的是握手还是单次请求。未设置 `auth_token` 时不存在这个码。完整码表与排查步骤见 [错误码参考](/zh-CN/docs/errors)。
+
 ### `[mcp]`
 
 | 键 | 类型 | 默认值 | 说明 |

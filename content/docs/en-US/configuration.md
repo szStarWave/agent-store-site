@@ -50,6 +50,8 @@ source = "https://example.com/wb-market/connectors/index.json"
 | `port` | integer | `0` | Listening port; `0` lets the system assign one |
 | `auth_token` | string | none | When set, the WS handshake and HTTP routes both check the token |
 
+> With the token check enabled, a request that carries no token or the wrong one returns `unauthorized` (HTTP 401), and `details.phase` says whether the handshake or the individual request was rejected. Without `auth_token` this code never appears. Full code table and diagnostic steps: [Error codes](/en-US/docs/errors).
+
 ### `[mcp]`
 
 | Key | Type | Default | Description |

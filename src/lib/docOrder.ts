@@ -19,6 +19,7 @@ export interface DocSections {
   configuration: string;
   architecture: string;
   compatibility: string;
+  errors: string;
 }
 
 /** slug 即 `content/docs/<lang>/<slug>.md` 的文件名，与 docs 插件的 doc id 一致。 */
@@ -33,6 +34,8 @@ export const DOC_ORDER: { slug: string; sectionKey: keyof DocSections }[] = [
   { slug: "configuration", sectionKey: "configuration" },
   { slug: "architecture", sectionKey: "architecture" },
   { slug: "compatibility", sectionKey: "compatibility" },
+  // 错误码参考排在兼容性之后：先讲「支持什么」，再讲「失败长什么样」。
+  { slug: "errors", sectionKey: "errors" },
 ];
 
 export const DOC_SLUGS: readonly string[] = DOC_ORDER.map((entry) => entry.slug);

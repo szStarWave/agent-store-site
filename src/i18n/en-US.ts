@@ -179,6 +179,7 @@ const enUS = {
       configuration: "Configuration",
       architecture: "Architecture",
       compatibility: "Compatibility matrix",
+      errors: "Error codes",
     },
   },
   common: {

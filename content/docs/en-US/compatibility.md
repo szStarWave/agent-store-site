@@ -73,6 +73,17 @@ A connector (MCP server) is managed by the host, which owns the connection and t
 
 > Connections are established on first use. `connector/test` drops any cached connection and dials again, which makes it a usable health probe; its result carries `ok`, `tool_count`, and a `code` on failure.
 
+## Error codes
+
+Failures always arrive as the same error object: `code`, `message`, `details`, `retryable`, `request_id`. The full set of 11 codes, their required `details` keys, and HTTP statuses live in [Error codes](/en-US/docs/errors); this page only states the stability promise:
+
+| Promise | Detail |
+| --- | --- |
+| New codes | Additive: they ship in the next prerelease, and callers keep working with a default branch |
+| Removing or renaming a code | Breaking: upgrade in the same batch under the rules in the [upgrade and migration guide](/en-US/docs/upgrade) |
+| `retryable` | Derived by the host from the code table; read the value, never infer it |
+| `details` required keys | Only ever narrowed in a breaking change; adding optional keys is not a change |
+
 ## Non-goals (V1)
 
 Hosted execution, multi-tenancy, high-availability orchestration, a marketplace review console, and signed hot updates are outside this SDK. Connector call policy, tool-domain trimming, conversation orchestration, and model calls belong to the application as well.

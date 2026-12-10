@@ -177,6 +177,7 @@ const zhCN = {
       configuration: "配置文件",
       architecture: "架构说明",
       compatibility: "兼容性矩阵",
+      errors: "错误码参考",
     },
   },
   common: {

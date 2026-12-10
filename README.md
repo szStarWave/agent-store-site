@@ -27,7 +27,7 @@
 本仓库（`agent-store-site`）是它的**官方门户**，采用纯静态站点生成（SSG），承担三项核心职责：
 
 1. 🎯 **产品落地页**：基于暖白珊瑚红视觉风格呈现产品全景、技术支柱、交互式工作流与多端兼容矩阵；
-2. 📚 **双语技术文档站**：架构、快速开始、配置、TypeScript SDK、实操范式与版本迁移，中文 `/zh-CN/docs/*` 与英文 `/en-US/docs/*` 各 10 篇且结构严格对齐；
+2. 📚 **双语技术文档站**：架构、快速开始、配置、TypeScript SDK、实操范式与版本迁移，中文 `/zh-CN/docs/*` 与英文 `/en-US/docs/*` 各 11 篇且结构严格对齐；
 3. 🧩 **生态资源市场目录**：聚合专家 / 技能 / 连接器三大市场源的索引快照与元数据，支持全量检索与能力预览。
 
 > [!NOTE]
@@ -115,8 +115,8 @@ agent-store-site/
 ├── .agents/                 # 智能体技能配置（skills/：agent-store-docs-polish、market-maintenance）
 ├── content/                 # 权威内容与数据源
 │   ├── docs/                # 双语 Markdown 文档（非生成物，纯 Markdown 解析）
-│   │   ├── zh-CN/           # 中文文档 10 篇
-│   │   └── en-US/           # 英文文档 10 篇（与 zh-CN 结构 100% 对齐）
+│   │   ├── zh-CN/           # 中文文档 11 篇
+│   │   └── en-US/           # 英文文档 11 篇（与 zh-CN 结构 100% 对齐）
 │   ├── market.json          # 目录页聚合快照（由 sync:market 生成）
 │   ├── market-hosts.json    # 市场托管地址映射（本地镜像自检用）
 │   └── release.json         # 对外版本号单一真源（站点 UI 读它）
@@ -194,7 +194,7 @@ agent-store-site/
 
 ### 2. 双语技术文档结构强对齐
 
-- `content/docs/zh-CN/` 与 `content/docs/en-US/` 必须同名同数量（当前各 10 篇）；
+- `content/docs/zh-CN/` 与 `content/docs/en-US/` 必须同名同数量（当前各 11 篇）；
 - 翻译可以本土化重写，但**标题层级、代码块数量与标注语言、表格列数、相对路由链接必须 100% 对齐**；
 - 新增或调整文档须在 `src/lib/docOrder.ts` 同步登记，构建期会核验；
 - 提交前必须通过 `pnpm run check:docs-sync`。

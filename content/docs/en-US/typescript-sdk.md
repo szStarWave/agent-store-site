@@ -80,9 +80,14 @@ export function isAppServerError(error: unknown): error is AppServerError;
 /** Checks whether an error represents a retryable transport failure */
 export function isRetryableTransportError(error: unknown): boolean;
 
+/** Checks whether the caught error is worth retrying: covers AppServerError and TransportError, using the host-derived retryable flag */
+export function isRetryableError(error: unknown): boolean;
+
 /** Formats any caught error into a standardized diagnostics string */
 export function formatError(error: unknown): string;
 ```
+
+`AppServerError` always carries exactly five fields: `code`, `message`, `details`, `retryable`, and `request_id` (exposed on the class as `requestId`, taken from the identically named wire field). Use `isRetryableError(error)` to decide whether a retry is worth it: it covers both `AppServerError` and `TransportError` and agrees with the host-derived `retryable` flag. Code values, required `details` keys, and retry guidance are in [Error codes](/en-US/docs/errors).
 
 Complete fault classification and exponential backoff retry patterns are detailed in [TypeScript SDK Examples](/en-US/docs/examples-sdk) §4.3.
 

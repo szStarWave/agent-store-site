@@ -82,9 +82,14 @@ export function isAppServerError(error: unknown): error is AppServerError;
 /** 判定是否为可安全重试的网络传输异常（如物理断连、握手超时、套接字重置） */
 export function isRetryableTransportError(error: unknown): boolean;
 
+/** 判定捕获的异常是否值得重试：覆盖 AppServerError 与 TransportError，结果取宿主派生的 retryable */
+export function isRetryableError(error: unknown): boolean;
+
 /** 将任意捕获的错误规范化格式化为可安全打印或落盘的诊断字符串 */
 export function formatError(error: unknown): string;
 ```
+
+`AppServerError` 的字段固定为五个：`code`、`message`、`details`、`retryable`、`request_id`（类上的属性名写作 `requestId`，取自线协议的同名字段）。判断是否值得重试统一用 `isRetryableError(error)`，它同时覆盖 `AppServerError` 与 `TransportError`，与宿主派生的 `retryable` 一致。码的取值、`details` 必填键与重试建议见 [错误码参考](/zh-CN/docs/errors)。
 
 业务错误分类与指数退避重试的完整实战模式请参阅 [TypeScript SDK 实战示例](/zh-CN/docs/examples-sdk) §4.3。
 
