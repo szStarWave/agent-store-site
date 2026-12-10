@@ -91,7 +91,7 @@ The presentation tier (Web UI, TypeScript SDK, CLI) communicates with the host r
 - Protocol version fingerprint handshake: once ready, the host prints a single JSON line to stdout; clients verify `protocol_version` before proceeding:
 
 ```json
-{"agent_store":"listening","host":"127.0.0.1","port":8787,"url":"http://127.0.0.1:8787/","protocol_version":"fp-24","version":"0.1.0-beta.18","auth":"disabled-local"}
+{"agent_store":"listening","host":"127.0.0.1","port":8787,"url":"http://127.0.0.1:8787/","protocol_version":"fp-24","version":"0.1.0-beta.19","auth":"disabled-local"}
 ```
 
 ### 2.3 Asset Ingestion & Immutable Snapshot Engine

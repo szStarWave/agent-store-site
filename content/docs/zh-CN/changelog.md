@@ -21,8 +21,8 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 ```json
 {
-  "versions": ["0.1.0-beta.2", "0.1.0-beta.3", "0.1.0-beta.4", "0.1.0-beta.5", "0.1.0-beta.6", "0.1.0-beta.7", "0.1.0-beta.8", "0.1.0-beta.9", "0.1.0-beta.10", "0.1.0-beta.11", "0.1.0-beta.12", "0.1.0-beta.14", "0.1.0-beta.15", "0.1.0-beta.16", "0.1.0-beta.17", "0.1.0"],
-  "dist-tags": { "beta": "0.1.0-beta.17", "latest": "0.1.0-beta.17" },
+  "versions": ["0.1.0-beta.2", "0.1.0-beta.3", "0.1.0-beta.4", "0.1.0-beta.5", "0.1.0-beta.6", "0.1.0-beta.7", "0.1.0-beta.8", "0.1.0-beta.9", "0.1.0-beta.10", "0.1.0-beta.11", "0.1.0-beta.12", "0.1.0-beta.14", "0.1.0-beta.15", "0.1.0-beta.16", "0.1.0-beta.17", "0.1.0-beta.18", "0.1.0-beta.19", "0.1.0"],
+  "dist-tags": { "beta": "0.1.0-beta.19", "latest": "0.1.0-beta.17" },
   "time": {
     "0.1.0": "2026-09-09T09:09:04.795Z",
     "0.1.0-beta.2": "2026-09-09T09:27:36.122Z",
@@ -39,16 +39,20 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
     "0.1.0-beta.14": "2026-11-09T10:41:06.510Z",
     "0.1.0-beta.15": "2026-11-11T16:29:42.189Z",
     "0.1.0-beta.16": "2026-12-10T03:41:15.595Z",
-    "0.1.0-beta.17": "2026-12-10T08:00:43.134Z"
+    "0.1.0-beta.17": "2026-12-10T08:00:43.134Z",
+    "0.1.0-beta.18": "2026-12-10T09:54:10.216Z",
+    "0.1.0-beta.19": "2026-12-10T10:08:52.976Z"
   }
 }
 ```
 
-> **更正（2026-10-14）**：上一版发布时把 `0.1.0-beta.10` 的发布时间写成了整点值 `2026-10-12T07:30:00.000Z`，注册表实际输出为 `2026-10-12T07:31:25.974Z`。本块与 [升级与迁移指引](/zh-CN/docs/upgrade) §2 的对应表行、本文 §2.3 标题均已按注册表改正：发布日期 `2026-10-12` 这一事实不变，其余版本的 `time` 与注册表逐字一致；`versions` 数组按版本先后排列以便阅读，成员与注册表相同。
+> **更正（2026-10-14）**：上一版发布时把 `0.1.0-beta.10` 的发布时间写成了整点值 `2026-10-12T07:30:00.000Z`，注册表实际输出为 `2026-10-12T07:31:25.974Z`。本块与 [升级与迁移指引](/zh-CN/docs/upgrade) §2 的对应表行、本文 §2.9 标题均已按注册表改正：发布日期 `2026-10-12` 这一事实不变，其余版本的 `time` 与注册表逐字一致；`versions` 数组按版本先后排列以便阅读，成员与注册表相同。
 
 | 版本 | 发布（UTC） | 变更类型 | 当前 dist-tag |
 | --- | --- | --- | --- |
-| `0.1.0-beta.17` | 2026-12-10 | 加法（协议指纹保持 `fp-23`） | `beta`、`latest` |
+| `0.1.0-beta.19` | 2026-12-10 | 修复（协议指纹保持 `fp-24`） | `beta` |
+| `0.1.0-beta.18` | 2026-12-10 | 破坏性（协议指纹 `fp-23` → `fp-24`，必须同批升级） | — |
+| `0.1.0-beta.17` | 2026-12-10 | 加法（协议指纹保持 `fp-23`） | `latest` |
 | `0.1.0-beta.16` | 2026-12-10 | 破坏性（协议指纹严格相等：`fp-21` → `fp-23`，**必须同批升级**） | — |
 | `0.1.0-beta.15` | 2026-11-11 | 加法（协议指纹保持 `fp-21`） | — |
 | `0.1.0-beta.14` | 2026-11-09 | 破坏性（协议指纹严格相等：`fp-18` → `fp-21`，**必须升级**） | — |
@@ -65,7 +69,45 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 | `0.1.0-beta.2` | 2026-09-09 | 加法（无破坏性） | — |
 | `0.1.0` | 2026-09-09 | 首次发布 | 无 |
 
-### 2.1 `0.1.0-beta.17` — 2026-12-10T08:00:43Z
+### 2.1 `0.1.0-beta.19` — 2026-12-10T10:08:52Z
+
+> 协议指纹保持 `fp-24`，是 `0.1.0-beta.18` 的修复版；`beta` 与 `latest` 的实际指向见 §2。
+
+#### 修复
+
+- **进程内传输的错误信封**：`MemoryTransport`（`launchHarness()` 的默认传输）此前把 `retryable` 写死为 `false`、`request_id` 写成 `<method>#memory`，与 §2 的码表契约不一致——`timeout` 与 `connector_unreachable` 在默认传输上不会被 `withRetry` 重试。现在宿主在 `dispatch()` 出口处就把 `retryable` 与 `request_id` 挂到错误上，进程内与走 socket 的调用拿到同一个信封；`request_id` 统一为 `req_xxxxxxxx`，宿主日志与回包共用同一个 id。
+
+### 2.2 `0.1.0-beta.18` — 2026-12-10T09:54:10Z
+
+> **本版含破坏性变更**：协议指纹由 `fp-23` 递增至 **`fp-24`**，握手仍是严格全等校验，客户端与运行时必须同批升级。对外协议面同时收窄：方法数 / HTTP 路由数由 **57 / 84** 变为 **51 / 64**。
+
+#### 破坏性
+
+- **会话、任务、工作区协议面移除**：`client.runs`、`client.conversations`、`client.workspaces` 三个子客户端与 19 条路由删除；宿主不再用 `unsupported_operation` 假装支持这些方法。会话编排与运行状态属于上层应用，宿主不再保留同名桩方法。
+- **协议指纹** `fp-23` → `fp-24`：老客户端连新宿主、新客户端连老宿主都会在 `initialize` 阶段被拒。
+
+#### 新增
+
+- **配置文件**：宿主读取 `config.toml`（`[host]`、`[mcp]`、`[[market]]`）与同目录的 `mcp.json`（`mcpServers` 的包裹与扁平两种形状都收），优先级为「显式参数 > 配置文件 > 默认值」，每个生效值带 `sources` 标记。
+- **配置与数据分离**：配置默认落在 `%APPDATA%\flowy-agent-store`（macOS `~/Library/Application Support/flowy-agent-store`，Linux `$XDG_CONFIG_HOME/flowy-agent-store`），可用 `FLOWY_AGENT_STORE_CONFIG_DIR` 覆盖；数据目录只留状态、快照与市场缓存。
+- **HTTP 路由补全**：`import/assets`、`import/asset`、`agent/export`、`team/export`、`skill/file`、`connector/remove`、`mcp/tools`、`mcp/resources`、`mcp/resource-read`、`mcp/prompts`、`mcp/prompt-get` 现在都有 REST 路由；路由表与宿主方法表的一致性由 `check:route-coverage` 双向校验。
+- **连接器类型包装**：`ConnectorClient` 新增 `tools`、`resources`、`readResource`、`prompts`、`getPrompt`、`remove`，调用方不再直接写 `transport.request("mcp/...")`。
+- **宿主鉴权**：`HostOptions.authToken`（或 `[host] auth_token`、`--auth-token`）开启后，WebSocket 握手在 `initialize` 之前拒绝不匹配的令牌，每条 HTTP 路由返回 401；缺省不校验，回环行为不变。
+- **连接器可观测字段**：`connector/status` 与 `connector/get` 增加 `tool_count`、`last_error`、`last_checked_at`，由 `connector/test` 刷新。
+
+#### 错误对象（破坏性）
+
+- **统一五字段信封**：`code`、`message`、`details`、`retryable`、`request_id`。`request_id` 改为宿主生成的 `req_xxxxxxxx` 关联 id（此前是 JSON-RPC 的 `id`），宿主同时往 stderr 打一行相同 id 的日志，按它检索就能对上这次失败。
+- **`retryable` 由码表派生**：只有 `timeout` 与 `connector_unreachable` 为 `true`。此前所有失败都写死 `false`，`withRetry` 对这两类天然可重试的失败会直接放弃。
+- **`details` 补齐契约**：`not_found` 带 `entity`/`id`/`method`，`invalid_params` 带 `field`/`method`，连接器相关码带 `connector_id`、`cause_kind`、`tool`、`rpc_code`。码表与必填键见 [错误码参考](/zh-CN/docs/errors)。
+- **码表收敛为 11 个码**：`created`、`removed`、`io_error`、`no_preset` 不属于错误码，它们是 `install/run` 结果里组件级的 outcome 码。
+
+#### 修复
+
+- `import/asset` 与 `skill/file` 缺 `path` 参数时，此前分别落到 `asset undefined not found` 与 `EISDIR` 的 `internal_error`，现在都是 `invalid_params` 并指名 `field`。
+- 市场写操作的包装不再把内部已分类的 `RpcError`（`not_found`、`internal_error`）重贴成 `invalid_params`。
+
+### 2.3 `0.1.0-beta.17` — 2026-12-10T08:00:43Z
 
 > 协议指纹保持 `fp-23`，握手仍是严格全等校验；本版是加法发布，客户端与宿主可分别升级到本版。
 
@@ -83,7 +125,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - 调用失败即丢弃缓存连接，下一次调用重新建连。
 - 注册级 `request_timeout_ms` 与调用级 `timeout_ms`，超时返回 `timeout`，不可达返回 `connector_unreachable`。
 
-### 2.2 `0.1.0-beta.16` — 2026-12-10T03:41:15Z
+### 2.4 `0.1.0-beta.16` — 2026-12-10T03:41:15Z
 
 > **本版含破坏性变更**：协议指纹由 `fp-21` 递增至 **`fp-23`**（跨过 `fp-22`），握手仍是严格全等校验，客户端与运行时必须同批升级。方法总数与 HTTP 路由映射数保持 **57 / 84**。
 
@@ -104,7 +146,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - 注册时内联提供的环境变量值改存加密凭据库，状态文件只保留键名。
 
-### 2.3 `0.1.0-beta.15` — 2026-11-11T16:29:42Z
+### 2.5 `0.1.0-beta.15` — 2026-11-11T16:29:42Z
 
 > **本版为加法版本**：协议指纹保持 **`fp-21`**，方法总数与 HTTP 路由映射数保持 **83 / 56**，不要求宿主同批升级。
 
@@ -119,7 +161,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - 导出只读已安装快照；仅切换 `config.toml` 市场源不会自动升级已安装条目。
 - 同身份同版本不同内容无法通过卸载重装绕过 digest 冲突，必须由发布端抬 `version` 或换条目名。
 
-### 2.4 `0.1.0-beta.14` — 2026-11-09T10:41:06Z
+### 2.6 `0.1.0-beta.14` — 2026-11-09T10:41:06Z
 
 > **本版含破坏性变更**：协议指纹由 `fp-18` 递增至 **`fp-21`**（跨过 `fp-19` / `fp-20`），握手仍是严格全等校验：客户端与运行时必须同批升级（迁移步骤见 [升级与迁移指引](/zh-CN/docs/upgrade) §6.12）。
 
@@ -139,7 +181,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - **连接器 `auth_mode`**：索引行 `auth_mode` 进入导入，修复 112 token / 20 oauth 连接器归一成 `none`、无凭据入口。
 - **图标上限**：远程 `icon_url` 下载由 64 KiB 对齐到 512 KiB（doc 51）。
 
-### 2.5 `0.1.0-beta.12` — 2026-10-22T08:27:59Z
+### 2.7 `0.1.0-beta.12` — 2026-10-22T08:27:59Z
 
 > **本版含破坏性变更**：协议指纹由 `fp-16` 递增至 `fp-18`（一次发布跨过两级），客户端与运行时需保持版本对齐（迁移步骤见 [升级与迁移指引](/zh-CN/docs/upgrade) §6.11）。
 
@@ -159,7 +201,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - **老快照不会自己长出新字段**：`fp-18` 之前安装的条目需要 `store.update()` 或重装才会形成带展示字段的快照，四个字段必须按可选读。
 - **单语 `description` 不可当作某语种文案**：连接器索引行顶层 `description` 的语言不可靠（283 行里 210 行是英文），双语文案只从 `display_description` 取。
 - **`market/get` 仍返回裸 `_zh` / `_en` 变体**：本版没有把它改成结构化对象，协议侧的 `pickVariantText` / `pickEntryText` 继续适用。
-### 2.6 `0.1.0-beta.11` — 2026-10-14T11:18:29Z
+### 2.8 `0.1.0-beta.11` — 2026-10-14T11:18:29Z
 
 > **本版含破坏性变更**：协议指纹由 `fp-14` 递增至 `fp-16`（一次发布跨过两级），客户端与运行时需保持版本对齐（迁移步骤见 [升级与迁移指引](/zh-CN/docs/upgrade) §6.10）。
 
@@ -180,7 +222,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - **技能没有分类**：技能市场只声明扁平标签，因此 `SkillSummary` 只有 `tags`，没有 `category_id`。
 - **连接器没有标签来源**：当前市场数据里不存在连接器标签字段，因此连接器条目的标签恒为缺席。
 
-### 2.7 `0.1.0-beta.10` — 2026-10-12T07:31:25Z
+### 2.9 `0.1.0-beta.10` — 2026-10-12T07:31:25Z
 
 > **本版含破坏性变更**：协议指纹由 `fp-13` 递增至 `fp-14`，客户端与运行时需保持版本对齐（迁移步骤见 [升级与迁移指引](/zh-CN/docs/upgrade) §6.9）。
 
@@ -202,7 +244,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - **`store.findByConnector(connectorId)` 反查支持**：支持按连接器的 `id` 或运行时 `name` 反查安装该连接器的 `StoreItem`（例如：条目 `fenbi-baokao-decision` 安装的 server 名为 `fenbi_mcp`，此前 `search()` 无法反查）；`StoreOperationOutcome` 新增 `installedCount` 字段。
 - **`MCP_OAUTH_CLIENT_NAME` 动态客户端标识**：动态客户端注册时上报宿主名称（环境变量优先，默认 `Nomifun MCP Client`，空值视为未设置），支持私有化部署在无需修改二进制的情况下在服务商授权页展示自定义品牌；仅对当前宿主自主注册的 client 生效，既有注册保持原名。
 
-### 2.8 `0.1.0-beta.9` — 2026-10-10T04:34:35Z
+### 2.10 `0.1.0-beta.9` — 2026-10-10T04:34:35Z
 
 > **本版含破坏性变更**：协议指纹由 `fp-12` 递增至 `fp-13`，客户端与运行时需保持版本对齐（迁移步骤见 [升级与迁移指引](/zh-CN/docs/upgrade) §6.8）。
 
@@ -221,7 +263,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - **`exportTeam()` 导出团队自身包级技能**：修复团队 `ExpertPack` 顶层 `skills` 此前硬编码为空数组的缺陷（此前仅读取成员 Agent frontmatter 声明，导致包级声明但成员未声明的团队导出后丢失技能）。现调整为读取该团队快照已安装的技能组件，并与成员声明合并去重后物化至 `skills/<name>/...`。协议与类型无形态变更（详见 [TypeScript SDK 接口参考](/zh-CN/docs/typescript-sdk) §4.4）。
 
-### 2.9 `0.1.0-beta.8` — 2026-09-28T10:23:47Z
+### 2.11 `0.1.0-beta.8` — 2026-09-28T10:23:47Z
 
 > **本版含破坏性变更**：协议指纹由 `fp-8` 递增至 `fp-12`，客户端与运行时需保持版本对齐（迁移步骤见 [升级与迁移指引](/zh-CN/docs/upgrade) §6.7）。
 
@@ -242,7 +284,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - **安装状态限定快照作用域**：避免跨快照组件 ID 冲突导致释放旧版本时误清理新版本的安装记录，写入操作收窄为 `(snapshot_id, component_id)` 联合键。
 - **过滤连接器配置中的空 `values`**：避免空配置写入后被误判为配置变更导致连接器服务异常停用。
 
-### 2.10 `0.1.0-beta.7` — 2026-09-20T10:33:48Z
+### 2.12 `0.1.0-beta.7` — 2026-09-20T10:33:48Z
 
 > **本版含破坏性变更**：协议指纹更新为 `fp-8`，客户端与运行时需保持版本对齐（迁移步骤见 [升级与迁移指引](/zh-CN/docs/upgrade) §6.6）。
 
@@ -259,7 +301,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - **模型输出上限映射修复**：修复 `[models.*]` 中的 `max_output_size` 与 `protocol` 在部分供应商中未正确生效的缺陷，采用非覆盖式写入填补数据库空值。
 
-### 2.11 `0.1.0-beta.6` — 2026-09-18T11:08:21Z
+### 2.13 `0.1.0-beta.6` — 2026-09-18T11:08:21Z
 
 > **本版含破坏性变更**：`@flowy-agent-store/sdk` 入口重命名与返回对象扁平化（迁移步骤见 [升级与迁移指引](/zh-CN/docs/upgrade) §6.5）。
 
@@ -270,7 +312,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - `initializeResult` 重命名为 **`handshake`**。
 - `close()` 增强为统一安全清理：退订事件通道、关闭底层传输、终止子进程并清理自动生成的临时数据目录。
 
-### 2.12 `0.1.0-beta.5` — 2026-09-17T11:41:10Z
+### 2.14 `0.1.0-beta.5` — 2026-09-17T11:41:10Z
 
 > **本版含破坏性变更**：协议指纹更新至 `fp-7`，旧版客户端与新版运行时互不兼容。
 
@@ -295,7 +337,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - 修复 `source_kind = "zip"` 市场源在特定配置解析时被意外过滤的问题。
 
-### 2.13 `0.1.0-beta.4` — 2026-09-16T10:24:02Z
+### 2.15 `0.1.0-beta.4` — 2026-09-16T10:24:02Z
 
 > **本版含破坏性变更**：协议指纹更新为 `fp-1`；`event_type` 收窄为封闭联合类型。
 
@@ -316,7 +358,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - HTTP 路由表映射数扩充至 48。
 
-### 2.14 `0.1.0-beta.3` — 2026-09-10T04:44:34Z
+### 2.16 `0.1.0-beta.3` — 2026-09-10T04:44:34Z
 
 #### 新增
 
@@ -327,7 +369,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - 补充软件包 `package.json` 中的 `engines.node >= 22` 与代码仓库元数据。
 
-### 2.15 `0.1.0-beta.2` — 2026-09-09T09:27:36Z
+### 2.17 `0.1.0-beta.2` — 2026-09-09T09:27:36Z
 
 #### 新增
 
@@ -337,7 +379,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - 修复 `0.1.0` 缺少平台依赖导致可执行文件定位失败的问题。
 
-### 2.16 `0.1.0` — 2026-09-09T09:09:04Z
+### 2.18 `0.1.0` — 2026-09-09T09:09:04Z
 
 #### 新增
 
@@ -355,7 +397,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 **已落地但未发布**：当前没有。
 
-当前通过 `beta` dist-tag 发布的版本为 `0.1.0-beta.15`（对应线协议 `fp-21`）。未收录于本页的版本特性不应假定为已生效。
+`beta` 标签指向 `0.1.0-beta.19`（对应线协议 `fp-24`），`latest` 指向 `0.1.0-beta.17`，当前没有未发布的变更。未收录于本页的版本特性不应假定为已生效。
 
 ## 5. 另见
 

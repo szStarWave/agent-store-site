@@ -26,7 +26,11 @@ The following table documents published releases, distribution tags, and breakin
 
 | Version | Published (UTC) | Current dist-tag | Substantive changes from prior release |
 | --- | --- | --- | --- |
-| `0.1.0-beta.15` | 2026-11-11T16:29:42Z | `beta` | **Additive**: the protocol fingerprint stays `fp-21` (method totals stay 83 / 56); the SDK adds in-place export `replaceExisting` and market version sync `syncToMarketVersion`, plus a market publish version guard (upgrade steps in §4.13) |
+| `0.1.0-beta.19` | 2026-12-10T10:08:52Z | `beta` | **Fix**: the protocol fingerprint stays `fp-24`; the error envelope of the in-process default transport (`MemoryTransport`, the default of `launchHarness()`) now matches the socket side — `retryable` is derived from the code table and `request_id` is uniformly `req_xxxxxxxx`, where the hard-coded `false` / `<method>#memory` had kept `timeout` and `connector_unreachable` from being retried by `withRetry` on the default transport |
+| `0.1.0-beta.18` | 2026-12-10T09:54:10Z | — | **Breaking**: the protocol fingerprint moves from `fp-23` to `fp-24` (strict equality at the handshake, so upgrade in lockstep); the protocol surface narrows to what the host implements — the `runs` / `conversations` / `workspaces` sub-clients and 19 routes are gone, and the method / HTTP-route counts move from 57 / 84 to 51 / 64; failures collapse into a five-field envelope with a host-generated `request_id` and a table-derived `retryable`; adds `config.toml` / `mcp.json` loading, separate configuration and data directories, 11 backfilled HTTP routes, host token auth, and connector observability fields |
+| `0.1.0-beta.17` | 2026-12-10T08:00:43Z | `latest` | **Additive**: the protocol fingerprint stays `fp-23` (method and HTTP-route totals stay 57 / 84); remote connectors accept `url` and `type` (stdio / Streamable HTTP / SSE), `mcp/resources` / `mcp/resource-read` / `mcp/prompts` / `mcp/prompt-get` are new, OAuth tokens persist and refresh before expiry, and connector categories carry `category_id` / `tags`; fixes registrations lost across restarts and failed connections being reused |
+| `0.1.0-beta.16` | 2026-12-10T03:41:15Z | — | **Breaking**: the protocol fingerprint moves from `fp-21` to `fp-23` (skipping `fp-22`; the handshake stays strict and the method / HTTP-route totals stay 57 / 84); native binaries are no longer published and the runtime becomes the npm package `@flowy-agent-store/runtime-node` (Node.js 22 or newer), retiring `resolveAppServerBin` / `spawnAppServer` / `parseReadinessLine` with the binary; connector categories reach `ConnectorSummary` and `StoreItem` (`pack_format 5`) |
+| `0.1.0-beta.15` | 2026-11-11T16:29:42Z | — | **Additive**: the protocol fingerprint stays `fp-21` (method totals stay 83 / 56); the SDK adds in-place export `replaceExisting` and market version sync `syncToMarketVersion`, plus a market publish version guard (upgrade steps in §4.13) |
 | `0.1.0-beta.14` | 2026-11-09T10:41:06Z | — | **Breaking**: the protocol fingerprint moves from `fp-18` to `fp-21` (skipping `fp-19` / `fp-20`; the handshake stays strict, method totals stay 83 / 56). `fp-19` adds export-face icons (`pack_format 4`), `fp-20` adds the index market source and optional `StoreItem` fields, and `fp-21` adds `StoreItem.required_connectors` for skill→connector dependencies; the host also fixes shared-payload index installs and connector `auth_mode` (upgrade steps in §4.12) |
 | `0.1.0-beta.12` | 2026-10-22T08:27:59Z | — | **Breaking**: the protocol fingerprint moves from `fp-16` to `fp-18` (skipping `fp-17`; the handshake still checks strict equality, and the protocol method count and HTTP mapped-route count stay 83 / 56). `fp-17` renames `ConnectorSummary.auth_mode` to `auth_transport` (the old field is gone) and moves the "show the authorize affordance" decision onto `credential.mode` + `credential.status`; `fp-18` adds the four **optional** display fields `display_name` / `display_description` / `tags` / `quick_prompts` to expert / team / skill / connector entities (merged per locale at import from the author declaration and the market index row, then frozen, so reads issue no extra request), and the two matching `AgentDetail` fields move up to `AgentSummary`. Also ships a fingerprint-neutral catalogue search rework (`store.search` multi-term AND with three relevance buckets, `searchWithHits` / `searchInstalled` / `listStatus`) and per-entry `quick_prompts` (taken from the `examples_*` keys of the index row) (upgrade steps in §4.11) |
 | `0.1.0-beta.11` | 2026-10-14T11:18:29Z | — | **Breaking**: Protocol fingerprint incremented to `fp-16` (spanning `fp-15`; strict equality check); adds `store/categories` for a market's category dictionary and tag vocabulary (`GET /api/app-server/store/categories`), bringing total methods to 83 and HTTP mapped routes to 56; store items carry `category_id` / the host-resolved `category`, expert and team listings carry `tags` / `category_id`, skill listings carry `tags`, and `ExpertPack` moves to `pack_format 3`; `AgentDetail`'s `tags` / `category_id` move up to `AgentSummary` (steps in §4.10) |
@@ -38,7 +42,7 @@ The following table documents published releases, distribution tags, and breakin
 | `0.1.0-beta.5` | 2026-09-17T11:41:10Z | — | **Breaking**: Protocol fingerprint updated to `fp-7`; adds connector `input_schema`, per-turn skill mounting, session `agent_id`/`team_id`, and `zip` marketplace protocol (steps in §6.4) |
 | `0.1.0-beta.4` | 2026-09-16T10:24:02Z | — | **Breaking**: Protocol fingerprint enforces strict equality `fp-1`; `event_type` narrowed to closed union `ConversationEventType`; introduces skill file reads and tool proxying (steps in §4.3) |
 | `0.1.0-beta.3` | 2026-09-10T04:44:34Z | — | Introduces client lifecycle observation APIs (`onLifecycle`, exit hooks); declares `engines.node >= 22` and repository metadata (steps in §4.1) |
-| `0.1.0-beta.2` | 2026-09-09T09:27:36Z | `latest` | Bundles platform runtime dependencies across darwin, linux, and win32 architectures |
+| `0.1.0-beta.2` | 2026-09-09T09:27:36Z | — | Bundles platform runtime dependencies across darwin, linux, and win32 architectures |
 | `0.1.0` | 2026-09-09T09:09:04Z | none | Initial untagged publish; source and type declarations match `beta.2` but lack optional platform dependencies |
 
 ## 3. What dist-tags mean
@@ -47,8 +51,8 @@ The following table documents published releases, distribution tags, and breakin
 
 | dist-tag | Points at today |
 | --- | --- |
-| `latest` | `0.1.0-beta.2` |
-| `beta` | `0.1.0-beta.15` |
+| `latest` | `0.1.0-beta.17` |
+| `beta` | `0.1.0-beta.19` |
 
 ```bash
 npm view @flowy-agent-store/sdk versions dist-tags --json
@@ -56,13 +60,13 @@ npm view @flowy-agent-store/sdk versions dist-tags --json
 
 ```json
 {
-  "versions": ["0.1.0-beta.2", "0.1.0-beta.3", "0.1.0-beta.4", "0.1.0-beta.5", "0.1.0-beta.6", "0.1.0-beta.7", "0.1.0-beta.8", "0.1.0-beta.9", "0.1.0-beta.10", "0.1.0-beta.11", "0.1.0-beta.12", "0.1.0-beta.14", "0.1.0-beta.15", "0.1.0"],
-  "dist-tags": { "beta": "0.1.0-beta.15", "latest": "0.1.0-beta.2" }
+  "versions": ["0.1.0-beta.2", "0.1.0-beta.3", "0.1.0-beta.4", "0.1.0-beta.5", "0.1.0-beta.6", "0.1.0-beta.7", "0.1.0-beta.8", "0.1.0-beta.9", "0.1.0-beta.10", "0.1.0-beta.11", "0.1.0-beta.12", "0.1.0-beta.14", "0.1.0-beta.15", "0.1.0-beta.16", "0.1.0-beta.17", "0.1.0-beta.18", "0.1.0-beta.19", "0.1.0"],
+  "dist-tags": { "beta": "0.1.0-beta.19", "latest": "0.1.0-beta.17" }
 }
 ```
 
 Key considerations:
-1. `latest` does not track newest commits and remains pinned to `0.1.0-beta.2`; active prereleases track under `beta`.
+1. `latest` does not track newest commits and remains pinned to `0.1.0-beta.17`; active prereleases track under `beta`.
 2. Initial release `0.1.0` carries no tag but remains matchable by permissive version range selectors.
 
 ## 4. Bare installs and range resolution
@@ -70,8 +74,8 @@ Key considerations:
 Unspecified installation targets resolve against `latest`; ambiguous version ranges (such as `^0.1.0-beta.2`) resolve inconsistently across package managers.
 
 ```bash
-npm install @flowy-agent-store/sdk                     # → 0.1.0-beta.2 (latest)
-npm install @flowy-agent-store/sdk@beta                # → 0.1.0-beta.11
+npm install @flowy-agent-store/sdk                     # → 0.1.0-beta.17 (latest)
+npm install @flowy-agent-store/sdk@beta                # → 0.1.0-beta.19
 npm install '@flowy-agent-store/sdk@^0.1.0-beta.2'     # → resolves 0.1.0-beta.2
 npm view '@flowy-agent-store/sdk@^0.1.0-beta.2' version   # → resolves 0.1.0
 ```
@@ -298,7 +302,7 @@ npm view @flowy-agent-store/sdk versions dist-tags --json
 
 ## 8. Artifact Diff Verification
 
-As of `0.1.0-beta.15`, repository contracts align with published packages:
+As of `0.1.0-beta.19`, repository contracts align with published packages:
 
 1. **Localized display fields on all four entity kinds — `fp-16` $\to$ `fp-18`**: the list and get faces for expert / team / skill / connector each carry `display_name` / `display_description` / `tags` / `quick_prompts` (connectors gain all four for the first time; their `name` remains the runtime identity); values merge per locale at import from `plugin.json` and the market index row, and the sibling keys `description_zh` / `description_en` of team packages are read from this release on. The `fp-17` rename of `auth_mode` to `auth_transport` ships in the same batch.
 2. **Market categories and tags end-to-end — `fp-14` $\to$ `fp-16`**: adds `store/categories` (`GET /api/app-server/store/categories`), bringing wire methods to 83 and HTTP mapped routes to 56; store items carry `category_id` and the host-resolved `category`, expert / team listings carry `tags` / `category_id`, skill listings carry `tags`, and `ExpertPack` moves to `pack_format 3`; `AgentDetail`'s `tags` / `category_id` move up to `AgentSummary`.
@@ -312,6 +316,8 @@ As of `0.1.0-beta.15`, repository contracts align with published packages:
 10. **Two entry-version and install-state fixes**: skill and connector entry versions are no longer pinned at the `1.0.0` placeholder, and install-state writes narrow on `(snapshot_id, component_id)`.
 
 11. **This round — `fp-19` → `fp-21`**: export-face icons (`ExpertPack.avatar` / `assets[]`, entry `icon`, `pack_format 4`), the `index` market source and `StoreItem`'s `icon_url` / `download_size` / `sha256` / `available` / `unavailable_reason` / `default_init_prompt`, and skill→connector `required_connectors`; the host also fixes shared-payload index installs and connector `auth_mode`. Method totals stay 83 / 56.
+
+12. **This round — `fp-23` → `fp-24`**: the protocol surface narrows to what the host implements (the `runs` / `conversations` / `workspaces` sub-clients and 19 routes are gone; the method / HTTP-route counts move from 57 / 84 to 51 / 64); failures collapse into a five-field envelope with a host-generated `request_id` and a table-derived `retryable`; the host reads `config.toml` and `mcp.json`, keeps configuration and data directories apart, and gains 11 backfilled HTTP routes, host token auth, and connector observability fields.
 
 ### 8.1 Migrating Marketplace Sources in Existing Configurations
 

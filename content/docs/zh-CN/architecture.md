@@ -91,7 +91,7 @@ MCP 连接器由连接池管理，支持 stdio、Streamable HTTP 与 SSE 三种�
 - 协议版本指纹握手：宿主就绪后向 stdout 打印单行 JSON，客户端建连时核对 `protocol_version`：
 
 ```json
-{"agent_store":"listening","host":"127.0.0.1","port":8787,"url":"http://127.0.0.1:8787/","protocol_version":"fp-24","version":"0.1.0-beta.18","auth":"disabled-local"}
+{"agent_store":"listening","host":"127.0.0.1","port":8787,"url":"http://127.0.0.1:8787/","protocol_version":"fp-24","version":"0.1.0-beta.19","auth":"disabled-local"}
 ```
 
 ### 2.3 资产摄取与不可变快照系统
