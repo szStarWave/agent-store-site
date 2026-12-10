@@ -22,7 +22,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 ```json
 {
   "versions": ["0.1.0-beta.2", "0.1.0-beta.3", "0.1.0-beta.4", "0.1.0-beta.5", "0.1.0-beta.6", "0.1.0-beta.7", "0.1.0-beta.8", "0.1.0-beta.9", "0.1.0-beta.10", "0.1.0-beta.11", "0.1.0-beta.12", "0.1.0-beta.14", "0.1.0-beta.15", "0.1.0-beta.16", "0.1.0-beta.17", "0.1.0-beta.18", "0.1.0-beta.19", "0.1.0"],
-  "dist-tags": { "beta": "0.1.0-beta.19", "latest": "0.1.0-beta.17" },
+  "dist-tags": { "beta": "0.1.0-beta.19", "latest": "0.1.0-beta.19" },
   "time": {
     "0.1.0": "2026-09-09T09:09:04.795Z",
     "0.1.0-beta.2": "2026-09-09T09:27:36.122Z",
@@ -50,9 +50,9 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 | Version | Published (UTC) | Change type | Current dist-tag |
 | --- | --- | --- | --- |
-| `0.1.0-beta.19` | 2026-12-10 | Fix (protocol fingerprint stays `fp-24`) | `beta` |
+| `0.1.0-beta.19` | 2026-12-10 | Fix (protocol fingerprint stays `fp-24`) | `beta`, `latest` |
 | `0.1.0-beta.18` | 2026-12-10 | Breaking (protocol fingerprint `fp-23` → `fp-24`, upgrade in lockstep) | — |
-| `0.1.0-beta.17` | 2026-12-10 | Additive (protocol fingerprint stays `fp-23`) | `latest` |
+| `0.1.0-beta.17` | 2026-12-10 | Additive (protocol fingerprint stays `fp-23`) | — |
 | `0.1.0-beta.16` | 2026-12-10 | Breaking (strict protocol equality: `fp-21` → `fp-23`, upgrade in lockstep) | — |
 | `0.1.0-beta.15` | 2026-11-11 | Additive (wire fingerprint stays `fp-21`) | — |
 | `0.1.0-beta.14` | 2026-11-09 | Breaking (strict protocol fingerprint `fp-18` → `fp-21`; upgrade mandatory) | — |
@@ -397,7 +397,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 **Landed but unpublished**: none.
 
-The `beta` dist-tag points at `0.1.0-beta.19` (wire protocol `fp-24`) and `latest` points at `0.1.0-beta.17`; nothing is landed but unpublished. Features not listed on this page should not be considered active.
+The `beta` and `latest` dist-tags both point at `0.1.0-beta.19` (wire protocol `fp-24`) — `latest` now tracks `beta` on the same version — and nothing is landed but unpublished. Features not listed on this page should not be considered active.
 
 ## 5. See also
 

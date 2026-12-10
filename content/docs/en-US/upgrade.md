@@ -26,9 +26,9 @@ The following table documents published releases, distribution tags, and breakin
 
 | Version | Published (UTC) | Current dist-tag | Substantive changes from prior release |
 | --- | --- | --- | --- |
-| `0.1.0-beta.19` | 2026-12-10T10:08:52Z | `beta` | **Fix**: the protocol fingerprint stays `fp-24`; the error envelope of the in-process default transport (`MemoryTransport`, the default of `launchHarness()`) now matches the socket side — `retryable` is derived from the code table and `request_id` is uniformly `req_xxxxxxxx`, where the hard-coded `false` / `<method>#memory` had kept `timeout` and `connector_unreachable` from being retried by `withRetry` on the default transport |
+| `0.1.0-beta.19` | 2026-12-10T10:08:52Z | `beta`, `latest` | **Fix**: the protocol fingerprint stays `fp-24`; the error envelope of the in-process default transport (`MemoryTransport`, the default of `launchHarness()`) now matches the socket side — `retryable` is derived from the code table and `request_id` is uniformly `req_xxxxxxxx`, where the hard-coded `false` / `<method>#memory` had kept `timeout` and `connector_unreachable` from being retried by `withRetry` on the default transport |
 | `0.1.0-beta.18` | 2026-12-10T09:54:10Z | — | **Breaking**: the protocol fingerprint moves from `fp-23` to `fp-24` (strict equality at the handshake, so upgrade in lockstep); the protocol surface narrows to what the host implements — the `runs` / `conversations` / `workspaces` sub-clients and 19 routes are gone, and the method / HTTP-route counts move from 57 / 84 to 51 / 64; failures collapse into a five-field envelope with a host-generated `request_id` and a table-derived `retryable`; adds `config.toml` / `mcp.json` loading, separate configuration and data directories, 11 backfilled HTTP routes, host token auth, and connector observability fields |
-| `0.1.0-beta.17` | 2026-12-10T08:00:43Z | `latest` | **Additive**: the protocol fingerprint stays `fp-23` (method and HTTP-route totals stay 57 / 84); remote connectors accept `url` and `type` (stdio / Streamable HTTP / SSE), `mcp/resources` / `mcp/resource-read` / `mcp/prompts` / `mcp/prompt-get` are new, OAuth tokens persist and refresh before expiry, and connector categories carry `category_id` / `tags`; fixes registrations lost across restarts and failed connections being reused |
+| `0.1.0-beta.17` | 2026-12-10T08:00:43Z | — | **Additive**: the protocol fingerprint stays `fp-23` (method and HTTP-route totals stay 57 / 84); remote connectors accept `url` and `type` (stdio / Streamable HTTP / SSE), `mcp/resources` / `mcp/resource-read` / `mcp/prompts` / `mcp/prompt-get` are new, OAuth tokens persist and refresh before expiry, and connector categories carry `category_id` / `tags`; fixes registrations lost across restarts and failed connections being reused |
 | `0.1.0-beta.16` | 2026-12-10T03:41:15Z | — | **Breaking**: the protocol fingerprint moves from `fp-21` to `fp-23` (skipping `fp-22`; the handshake stays strict and the method / HTTP-route totals stay 57 / 84); native binaries are no longer published and the runtime becomes the npm package `@flowy-agent-store/runtime-node` (Node.js 22 or newer), retiring `resolveAppServerBin` / `spawnAppServer` / `parseReadinessLine` with the binary; connector categories reach `ConnectorSummary` and `StoreItem` (`pack_format 5`) |
 | `0.1.0-beta.15` | 2026-11-11T16:29:42Z | — | **Additive**: the protocol fingerprint stays `fp-21` (method totals stay 83 / 56); the SDK adds in-place export `replaceExisting` and market version sync `syncToMarketVersion`, plus a market publish version guard (upgrade steps in §4.13) |
 | `0.1.0-beta.14` | 2026-11-09T10:41:06Z | — | **Breaking**: the protocol fingerprint moves from `fp-18` to `fp-21` (skipping `fp-19` / `fp-20`; the handshake stays strict, method totals stay 83 / 56). `fp-19` adds export-face icons (`pack_format 4`), `fp-20` adds the index market source and optional `StoreItem` fields, and `fp-21` adds `StoreItem.required_connectors` for skill→connector dependencies; the host also fixes shared-payload index installs and connector `auth_mode` (upgrade steps in §4.12) |
@@ -51,7 +51,7 @@ The following table documents published releases, distribution tags, and breakin
 
 | dist-tag | Points at today |
 | --- | --- |
-| `latest` | `0.1.0-beta.17` |
+| `latest` | `0.1.0-beta.19` |
 | `beta` | `0.1.0-beta.19` |
 
 ```bash
@@ -61,20 +61,20 @@ npm view @flowy-agent-store/sdk versions dist-tags --json
 ```json
 {
   "versions": ["0.1.0-beta.2", "0.1.0-beta.3", "0.1.0-beta.4", "0.1.0-beta.5", "0.1.0-beta.6", "0.1.0-beta.7", "0.1.0-beta.8", "0.1.0-beta.9", "0.1.0-beta.10", "0.1.0-beta.11", "0.1.0-beta.12", "0.1.0-beta.14", "0.1.0-beta.15", "0.1.0-beta.16", "0.1.0-beta.17", "0.1.0-beta.18", "0.1.0-beta.19", "0.1.0"],
-  "dist-tags": { "beta": "0.1.0-beta.19", "latest": "0.1.0-beta.17" }
+  "dist-tags": { "beta": "0.1.0-beta.19", "latest": "0.1.0-beta.19" }
 }
 ```
 
 Key considerations:
-1. `latest` does not track newest commits and remains pinned to `0.1.0-beta.17`; active prereleases track under `beta`.
+1. `latest` and `beta` currently point at the same version, `0.1.0-beta.19`: `latest` is just npm's default tag, so an install without a tag resolves to that version too.
 2. Initial release `0.1.0` carries no tag but remains matchable by permissive version range selectors.
 
 ## 4. Bare installs and range resolution
 
-Unspecified installation targets resolve against `latest`; ambiguous version ranges (such as `^0.1.0-beta.2`) resolve inconsistently across package managers.
+Unspecified installation targets resolve against `latest`, which today is `0.1.0-beta.19` (the same version `beta` carries); ambiguous version ranges (such as `^0.1.0-beta.2`) resolve inconsistently across package managers.
 
 ```bash
-npm install @flowy-agent-store/sdk                     # → 0.1.0-beta.17 (latest)
+npm install @flowy-agent-store/sdk                     # → 0.1.0-beta.19 (latest)
 npm install @flowy-agent-store/sdk@beta                # → 0.1.0-beta.19
 npm install '@flowy-agent-store/sdk@^0.1.0-beta.2'     # → resolves 0.1.0-beta.2
 npm view '@flowy-agent-store/sdk@^0.1.0-beta.2' version   # → resolves 0.1.0

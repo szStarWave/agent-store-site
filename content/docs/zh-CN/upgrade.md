@@ -26,9 +26,9 @@
 
 | 版本 | 发布时间（UTC） | 当前 dist-tag | 与上一版的实质差异 |
 | --- | --- | --- | --- |
-| `0.1.0-beta.19` | 2026-12-10T10:08:52Z | `beta` | **修复**：协议指纹保持 `fp-24`；进程内默认传输（`MemoryTransport`，`launchHarness()` 的默认传输）的错误信封与 socket 侧对齐——`retryable` 改由码表派生、`request_id` 统一为 `req_xxxxxxxx`，此前写死 `false` / `<method>#memory` 使 `timeout` 与 `connector_unreachable` 在默认传输上不被 `withRetry` 重试 |
+| `0.1.0-beta.19` | 2026-12-10T10:08:52Z | `beta`、`latest` | **修复**：协议指纹保持 `fp-24`；进程内默认传输（`MemoryTransport`，`launchHarness()` 的默认传输）的错误信封与 socket 侧对齐——`retryable` 改由码表派生、`request_id` 统一为 `req_xxxxxxxx`，此前写死 `false` / `<method>#memory` 使 `timeout` 与 `connector_unreachable` 在默认传输上不被 `withRetry` 重试 |
 | `0.1.0-beta.18` | 2026-12-10T09:54:10Z | — | **破坏性**：协议指纹由 `fp-23` 递增至 `fp-24`（握手严格全等，必须同批升级）；协议面收窄到宿主实现的面——删除 `runs` / `conversations` / `workspaces` 三个子客户端与 19 条路由，方法数 / HTTP 路由数由 57 / 84 变为 51 / 64；错误对象统一为五字段信封（`request_id` 改为宿主关联 id、`retryable` 由码表派生）；新增 `config.toml` / `mcp.json` 读取、配置目录与数据目录分离、11 条补齐的 HTTP 路由、宿主令牌鉴权与连接器可观测字段 |
-| `0.1.0-beta.17` | 2026-12-10T08:00:43Z | `latest` | **加法**：协议指纹保持 `fp-23`（方法总数与 HTTP 路由映射数保持 57 / 84）；远端连接器接受 `url` 与 `type`（stdio / Streamable HTTP / SSE）、新增 `mcp/resources` / `mcp/resource-read` / `mcp/prompts` / `mcp/prompt-get`、OAuth 令牌持久化并在过期前刷新、连接器分类带 `category_id` / `tags`；修复注册在重启后丢失与失败连接被复用 |
+| `0.1.0-beta.17` | 2026-12-10T08:00:43Z | — | **加法**：协议指纹保持 `fp-23`（方法总数与 HTTP 路由映射数保持 57 / 84）；远端连接器接受 `url` 与 `type`（stdio / Streamable HTTP / SSE）、新增 `mcp/resources` / `mcp/resource-read` / `mcp/prompts` / `mcp/prompt-get`、OAuth 令牌持久化并在过期前刷新、连接器分类带 `category_id` / `tags`；修复注册在重启后丢失与失败连接被复用 |
 | `0.1.0-beta.16` | 2026-12-10T03:41:15Z | — | **破坏性**：协议指纹由 `fp-21` 递增至 `fp-23`（跨过 `fp-22`；握手严格全等，方法总数与 HTTP 路由映射数保持 57 / 84）；不再分发原生二进制，运行时改为 npm 包 `@flowy-agent-store/runtime-node`（Node.js ≥ 22），`resolveAppServerBin` / `spawnAppServer` / `parseReadinessLine` 随二进制退役；连接器分类进入 `ConnectorSummary` 与 `StoreItem`（`pack_format 5`） |
 | `0.1.0-beta.15` | 2026-11-11T16:29:42Z | — | **加法**：协议指纹保持 `fp-21`（方法保持 83 / 56）；SDK 新增导出原地更新 `replaceExisting` 与导出前市场版本同步 `syncToMarketVersion`，并补市场发布版本守卫（升级步骤见 §4.13） |
 | `0.1.0-beta.14` | 2026-11-09T10:41:06Z | — | **破坏性**：协议指纹由 `fp-18` 递增至 `fp-21`（跨过 `fp-19` / `fp-20`；握手严格全等，方法总数保持 83 / 56）。`fp-19` 导出面图标（`pack_format 4`）、`fp-20` 索引市场源与 `StoreItem` 可选字段、`fp-21` 技能→连接器依赖 `StoreItem.required_connectors`；宿主修复索引共享包安装与连接器 `auth_mode`（升级步骤见 §4.12） |
@@ -51,7 +51,7 @@
 
 | dist-tag | 当前指向 |
 | --- | --- |
-| `latest` | `0.1.0-beta.17` |
+| `latest` | `0.1.0-beta.19` |
 | `beta` | `0.1.0-beta.19` |
 
 ```bash
@@ -61,20 +61,20 @@ npm view @flowy-agent-store/sdk versions dist-tags --json
 ```json
 {
   "versions": ["0.1.0-beta.2", "0.1.0-beta.3", "0.1.0-beta.4", "0.1.0-beta.5", "0.1.0-beta.6", "0.1.0-beta.7", "0.1.0-beta.8", "0.1.0-beta.9", "0.1.0-beta.10", "0.1.0-beta.11", "0.1.0-beta.12", "0.1.0-beta.14", "0.1.0-beta.15", "0.1.0-beta.16", "0.1.0-beta.17", "0.1.0-beta.18", "0.1.0-beta.19", "0.1.0"],
-  "dist-tags": { "beta": "0.1.0-beta.19", "latest": "0.1.0-beta.17" }
+  "dist-tags": { "beta": "0.1.0-beta.19", "latest": "0.1.0-beta.19" }
 }
 ```
 
 注意事项：
-1. `latest` 标签并不代表最新代码提交，当前固定于 `0.1.0-beta.17`，最新预发布版本通过 `beta` 标签维护。
+1. `latest` 与 `beta` 当前指向同一个版本 `0.1.0-beta.19`：`latest` 只是 npm 的默认标签，未指定 tag 的安装因此也解析到这一版。
 2. 初始版本 `0.1.0` 无关联标签，但版本范围选择器可能匹配该版本。
 
 ## 4. 裸安装与范围解析
 
-默认安装命令将解析至 `latest` 标签对应的历史版本；部分包管理器写入的非精确版本范围（如 `^0.1.0-beta.2`）在不同工具间可能产生歧义解析。
+默认安装命令将解析至 `latest` 标签对应的版本（当前为 `0.1.0-beta.19`，与 `beta` 同版）；部分包管理器写入的非精确版本范围（如 `^0.1.0-beta.2`）在不同工具间可能产生歧义解析。
 
 ```bash
-npm install @flowy-agent-store/sdk                     # → 0.1.0-beta.17（latest）
+npm install @flowy-agent-store/sdk                     # → 0.1.0-beta.19（latest）
 npm install @flowy-agent-store/sdk@beta                # → 0.1.0-beta.19
 npm install '@flowy-agent-store/sdk@^0.1.0-beta.2'     # → 解析为 0.1.0-beta.2
 npm view '@flowy-agent-store/sdk@^0.1.0-beta.2' version   # → 可能解析为 0.1.0
