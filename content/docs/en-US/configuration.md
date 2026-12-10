@@ -129,3 +129,64 @@ Options of the standalone `flowy-agent-store-node`; see the [command line page](
 ## 7. Environment variables and boundaries
 
 The host reads no environment switches of its own. stdio connectors inherit the parent environment with credential values layered on top. Model providers, memory distillation, tool-domain trimming, and connector proxy policy belong to the application; tables for them are reported as warnings.
+
+---
+
+## 8. Complete example
+
+This configuration is ready to use: put config.toml and mcp.json in the data directory, then start the host.
+
+``toml
+# <data-dir>/config.toml
+[host]
+data_dir = "."            # relative to this file
+transport = "ws"
+host = "127.0.0.1"
+port = 8787
+
+[mcp]
+file = "mcp.json"
+
+# Local development directory; entries are read from disk
+[[market]]
+name = "local-dev"
+source_kind = "directory"
+source = "../market"
+
+# Remote index; a refresh downloads index.json only
+[[market]]
+name = "flowy-market"
+source_kind = "url"
+source = "https://www.modelscope.cn/models/me9rez/flowy-marketplace/resolve/master/wb-market/connectors/index.json"
+``
+
+``json
+{
+  "mcpServers": {
+    "docs": {
+      "type": "streamableHttp",
+      "url": "https://mcp.example.com/docs",
+      "credential_headers": { "Authorization": "Bearer {DOCS_TOKEN}" },
+      "request_timeout_ms": 30000
+    },
+    "github": {
+      "type": "sse",
+      "url": "https://mcp.example.com/github/sse",
+      "headers": { "X-Tenant": "acme" },
+      "request_timeout_ms": 20000
+    },
+    "local-tools": {
+      "command": "node",
+      "args": ["tools/server.mjs"],
+      "env": { "LOG_LEVEL": "info" },
+      "request_timeout_ms": 15000
+    }
+  }
+}
+``
+
+``bash
+flowy-agent-store-node --data-dir ./data
+``
+
+Credentials stay out of the file: DOCS_TOKEN is written to the encrypted store through connector/credential/set, and the credential_headers template fills the request header at call time. stdio connectors receive credentials as environment variables, overriding an nv literal of the same name.

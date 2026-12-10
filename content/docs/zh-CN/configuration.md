@@ -129,3 +129,65 @@ source = "https://example.com/wb-market/connectors/index.json"
 ## 7. 环境变量与边界
 
 宿主自身不读取环境变量开关。stdio 连接器继承父进程环境，并叠加凭据库中的键值。模型供应商、记忆蒸馏、工具域裁剪与连接器代理策略属于上层应用，出现对应配置表时只记录 warning。
+
+
+---
+
+## 8. 完整示例
+
+下面这份配置可以直接使用：数据目录里放 config.toml 与 mcp.json，然后启动。
+
+``toml
+# <data-dir>/config.toml
+[host]
+data_dir = "."            # 相对本文件所在目录
+transport = "ws"
+host = "127.0.0.1"
+port = 8787
+
+[mcp]
+file = "mcp.json"
+
+# 本地开发目录，条目直接读磁盘
+[[market]]
+name = "local-dev"
+source_kind = "directory"
+source = "../market"
+
+# 远端索引，刷新只拉 index.json
+[[market]]
+name = "flowy-market"
+source_kind = "url"
+source = "https://www.modelscope.cn/models/me9rez/flowy-marketplace/resolve/master/wb-market/connectors/index.json"
+``
+
+``json
+{
+  "mcpServers": {
+    "docs": {
+      "type": "streamableHttp",
+      "url": "https://mcp.example.com/docs",
+      "credential_headers": { "Authorization": "Bearer {DOCS_TOKEN}" },
+      "request_timeout_ms": 30000
+    },
+    "github": {
+      "type": "sse",
+      "url": "https://mcp.example.com/github/sse",
+      "headers": { "X-Tenant": "acme" },
+      "request_timeout_ms": 20000
+    },
+    "local-tools": {
+      "command": "node",
+      "args": ["tools/server.mjs"],
+      "env": { "LOG_LEVEL": "info" },
+      "request_timeout_ms": 15000
+    }
+  }
+}
+``
+
+``bash
+flowy-agent-store-node --data-dir ./data
+``
+
+凭据不写在文件里：DOCS_TOKEN 通过 connector/credential/set 写入加密库，调用时按 credential_headers 模板拼进请求头。stdio 连接器的凭据以环境变量注入，同名时覆盖文件里的 nv 字面量。
