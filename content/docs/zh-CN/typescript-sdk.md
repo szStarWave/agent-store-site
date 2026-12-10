@@ -920,7 +920,8 @@ export interface Harness extends AppServerClient {
 | `transport` | `"memory"` | `memory` 在进程内直接调用宿主方法；`ws` 绑定回环端口 |
 | `host`、`port` | `127.0.0.1`、`0` | 仅 `ws`：绑定地址与端口，端口 0 表示由系统分配 |
 | `dataDir` | 临时目录 | 数据目录；未指定时创建临时目录，`close()` 时删除 |
-| `mcpServers` | `{}` | 启动时注册的连接器 |
+| `mcpServers` | `{}` | 启动时注册的连接器，支持 `command` 与 `url` 两种形态 |
+| `configPath` | `<dataDir>/config.toml` | 配置文件路径，文件中的值低于显式参数 |
 
 `Harness` 实例成员构成：
 
@@ -952,6 +953,8 @@ export interface HostOptions {
   port?: number;
   /** 启动时注册的 MCP 连接器 */
   mcpServers?: Record<string, HostMcpServer>;
+  /** 配置文件路径；缺省读 `<dataDir>/config.toml` */
+  configPath?: string;
 }
 
 export interface HostHandle {

@@ -115,7 +115,7 @@ source = "https://www.modelscope.cn/models/me9rez/flowy-marketplace/resolve/mast
 
 | 接入途径 | 存储落点 | 生效作用域 | 最佳适用场景 |
 | --- | --- | --- | --- |
-| `--mcp-servers <file>` 启动声明 | 写入 `runtime-state.json`，重启后恢复 | 当前宿主实例 | 本机私有服务、开发者本地调试 |
+| 数据目录的 `mcp.json`（或 `--mcp-servers`） | 启动时注册，写入 `runtime-state.json`，重启后恢复 | 当前宿主实例 | 本机私有服务、开发者本地调试 |
 | `connector/register` 动态注册 | 写入 `runtime-state.json` | 当前宿主实例 | 自研/私有部署服务，支持连通性探测与 OAuth 鉴权 |
 | 市场 / 插件分发包导入 | 随安装写入 `runtime-state.json` | 同上 | 面向团队组织或社区公开发布的集成包 |
 

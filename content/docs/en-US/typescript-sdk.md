@@ -921,7 +921,8 @@ Configuration field contract:
 | `transport` | `"memory"` | `memory` calls host methods in process; `ws` binds a loopback port |
 | `host`, `port` | `127.0.0.1`, `0` | `ws` only: bind address and port; 0 lets the system assign one |
 | `dataDir` | Temporary directory | Data directory; created when omitted and removed by `close()` |
-| `mcpServers` | `{}` | Connectors registered at startup |
+| `mcpServers` | `{}` | Connectors registered at startup, either `command` or `url` shaped |
+| `configPath` | `<dataDir>/config.toml` | Config file path; values there rank below explicit options |
 
 `Harness` instance members:
 
@@ -953,6 +954,8 @@ export interface HostOptions {
   port?: number;
   /** MCP connectors registered at startup */
   mcpServers?: Record<string, HostMcpServer>;
+  /** Config file path; defaults to `<dataDir>/config.toml` */
+  configPath?: string;
 }
 
 export interface HostHandle {

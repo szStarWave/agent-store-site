@@ -115,7 +115,7 @@ Developers can integrate custom MCP servers without publishing them to the publi
 
 | Integration Path | Storage Target | Active Scope | Best Suited For |
 | --- | --- | --- | --- |
-| `--mcp-servers <file>` declaration at startup | Written to `runtime-state.json` and restored on restart | The current host instance | Private local services and developer debugging |
+| `mcp.json` in the data directory (or `--mcp-servers`) | Registered at startup, written to `runtime-state.json`, restored on restart | The current host instance | Private local services and developer debugging |
 | Dynamic `connector/register` | Written to `runtime-state.json` | The current host instance | Self-hosted services requiring connection testing and OAuth |
 | Marketplace / plugin package import | Written to `runtime-state.json` on installation | Same as above | Packaged assets intended for team or community distribution |
 

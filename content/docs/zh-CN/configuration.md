@@ -1,91 +1,122 @@
 # 配置项参考
 
-本 SDK 的配置来自三处：启动时传入的 `HostOptions`、命令行参数，以及运行期通过协议方法写入的状态。宿主不读取 `config.toml` 或 `mcp.json` 之类的配置文件。
+宿主的配置来自三处：数据目录下的 `config.toml`、`mcp.json`，以及启动时传入的显式参数。优先级为显式参数高于 `config.toml`，`config.toml` 高于默认值。两个文件都可选，缺失时按默认值启动。
 
 ---
 
-## 1. `HostOptions`
+## 1. `config.toml`
 
-`launchHarness` 与 `startHost` 接受同一组字段：
+默认路径为 `<data-dir>/config.toml`，可用命令行 `--config <file>` 或 `HostOptions.configPath` 指定其它位置。文件里只有宿主实际使用的三张表：`[host]`、`[mcp]`、`[[market]]`。
 
-| 字段 | 类型 | 默认值 | 说明 |
+```toml
+[host]
+data_dir = ".agent-store"   # 相对本文件所在目录
+transport = "ws"            # memory | ws
+host = "127.0.0.1"
+port = 8787
+
+[mcp]
+file = "mcp.json"           # 相对数据目录
+
+[[market]]
+name = "flowy-market"
+source_kind = "url"
+source = "https://example.com/wb-market/connectors/index.json"
+```
+
+### `[host]`
+
+| 键 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `dataDir` | `string` | 临时目录 | 数据目录；缺省时创建临时目录，`close()` 时删除 |
-| `transport` | `"memory" \| "ws"` | `"memory"` | `memory` 在进程内直接调用方法表；`ws` 绑定回环地址 |
-| `host` | `string` | `"127.0.0.1"` | 仅 `ws`，只接受回环地址 |
-| `port` | `number` | `0` | 仅 `ws`，`0` 由系统分配 |
-| `mcpServers` | `Record<string, HostMcpServer>` | `{}` | 启动时注册的连接器 |
+| `data_dir` | 字符串 | `.agent-store` | 数据目录，相对路径按配置文件所在目录解析 |
+| `transport` | 字符串 | 由入口决定 | `memory` 进程内直调；`ws` 绑定回环地址 |
+| `host` | 字符串 | `127.0.0.1` | 绑定地址，仅 `ws` |
+| `port` | 整数 | `0` | 监听端口，`0` 表示由系统分配 |
 
-`launchHarness` 额外接受 `client`、`capabilities`、`token`、`requestTimeoutMs`，含义见 [TypeScript SDK 接口](/zh-CN/docs/typescript-sdk) §4.1。
+### `[mcp]`
+
+| 键 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `file` | 字符串 | `mcp.json` | 连接器声明文件，相对路径按数据目录解析 |
+
+### `[[market]]`
+
+可以有多条，启动时按 `name` 幂等登记，已在库中的跳过。
+
+| 键 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `name` | 字符串 | 是 | 市场 id，同时用于 `markets/<id>/` 目录名 |
+| `source_kind` | 字符串 | 否 | `directory`、`index`、`zip`、`url`、`github`、`git`，缺省 `directory` |
+| `source` | 字符串 | 是 | 路径或 URL |
+| `digest` | 字符串 | 否 | 声明的内容摘要 |
 
 ---
 
-## 2. 命令行
+## 2. `mcp.json`
 
-独立入口 `flowy-agent-store-node` 提供四个参数，完整说明见 [命令行](/zh-CN/docs/cli)：
+默认路径为 `<data-dir>/mcp.json`，也可由 `[mcp] file` 或 `--mcp-servers` 指向别处。启动时读取并注册为连接器，之后仍可用 `connector/register` 追加。
+
+两种形状都接受：
+
+```json
+{ "mcpServers": { "docs": { "url": "https://example.com/mcp", "type": "streamableHttp" } } }
+```
+
+```json
+{ "local": { "command": "node", "args": ["server.mjs"], "env": { "TOKEN": "…" } } }
+```
+
+- `command` 加 `args` 与单个 `command` 数组等价，统一归一为 argv；
+- 带 `url` 的条目按 `type` 选择传输，缺省 `streamableHttp`，`sse` 走旧版 SSE；
+- `headers`、`env`、`credential_headers`、`request_timeout_ms` 原样透传给连接池；
+- 文件中的连接器先注册，显式传入的 `mcpServers` 后注册，同 id 以后者为准。
+
+---
+
+## 3. 优先级
+
+每个生效值都带来源标记，托管方可以据此决定自己的默认值（例如 CLI 的默认端口 8787）：
+
+| 来源 | 何时生效 |
+| --- | --- |
+| `explicit` | 命令行参数或 `HostOptions` 显式给出 |
+| `config` | `config.toml` 中声明 |
+| `default` | 两者都没有 |
+
+`--config` 或 `HostOptions.configPath` 点名的文件必须存在，缺失直接报错；默认路径的 `config.toml` 缺失不算错误。
+
+---
+
+## 4. 校验行为
+
+- `[host]` 与 `[[market]]` 出现未知键，报错并带键名，避免拼写错误静默无效；
+- 顶层未知表（如 `[providers]`、`[memory]`）只记为 warning，因为同一个文件也被桌面端使用；
+- `[mcp]` 中的未知键同样降级为 warning；
+- TOML 语法错误抛出带行号的错误，不支持行内表、日期与多行字符串；
+- `[[market]]` 的 `source` 取字节失败记 warning，不阻断启动。
+
+---
+
+## 5. 命令行
+
+独立入口 `flowy-agent-store-node` 的参数，详见 [命令行](/zh-CN/docs/cli)：
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `--host` | `127.0.0.1` | 绑定地址 |
-| `--port` | `8787` | 监听端口，`0` 由系统分配 |
-| `--data-dir` | `.agent-store` | 数据目录 |
-| `--mcp-servers` | 无 | 连接器声明文件 |
+| `--host` | 配置文件或 `127.0.0.1` | 绑定地址 |
+| `--port` | 配置文件或 `8787` | 监听端口 |
+| `--data-dir` | 配置文件或 `.agent-store` | 数据目录 |
+| `--config` | `<data-dir>/config.toml` | 配置文件路径 |
+| `--mcp-servers` | `[mcp] file` 或 `<data-dir>/mcp.json` | 连接器声明文件 |
 
 ---
 
-## 3. 连接器声明文件
-
-`--mcp-servers` 读取一个 JSON 对象，键为连接器 id：
-
-```json
-{
-  "docs": { "url": "https://example.com/mcp", "type": "streamableHttp" },
-  "local": { "command": ["node", "server.mjs"], "env": { "TOKEN": "…" } }
-}
-```
-
-### 3.1 传输形态
-
-- 带 `command` 数组：按 stdio 子进程启动；
-- 带 `url`：按 `type` 选择传输，缺省 `streamableHttp`，`sse` 走旧版 SSE。
-
-两种写法都可以在运行期用 `connector/register` 补充，字段相同。
-
-### 3.2 凭据
-
-- stdio 连接器：凭据库中的键值合并进子进程环境；
-- 远端连接器：按注册时声明的 `credential_headers` 模板拼请求头，未声明时 `MCP_AUTHORIZATION` 作为 `Authorization`；
-- 写入方式：`connector/credential/set`，值加密后落盘，读取接口只返回键名与 `configured` 状态。
-
-注册时内联提供的 `env` 值同样写入凭据库，状态文件只保留键名。
-
----
-
-## 4. 市场源
-
-市场源通过 `market/add` 添加，字段如下：
-
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `name` | `string` | 市场 id，同时用于 `markets/<id>/` 目录名 |
-| `source_kind` | `string` | `directory`、`index`、`zip`、`url`、`github`、`git`，缺省 `directory` |
-| `source` | `string` | 路径或 URL |
-| `digest` | `string` | 可选，声明的内容摘要 |
-
-### 4.1 本地目录
-
-`source_kind: "directory"` 直接扫描本地目录，条目按 `plugin.json`、`marketplace.json` 或 `mcp.json` 解析。
-
-### 4.2 远端索引
-
-`source_kind: "url"` 指向 `index.json`。刷新只下载索引，条目在 `store/install-entry` 时按 `sha256` 校验并解包；共享载荷只解出目标成员。
-
----
-
-## 5. 数据目录
+## 6. 数据目录
 
 ```text
 <data-dir>/
+├── config.toml               # 宿主配置
+├── mcp.json                  # 连接器声明
 ├── runtime-state.json        # 快照、安装记录与连接器登记
 ├── store/snapshots/<id>/     # 不可变资产快照
 ├── markets/<id>/             # 市场源缓存与已解包条目
@@ -93,16 +124,8 @@
 └── secret.key                # 32 字节密钥，权限 0600
 ```
 
-一个数据目录对应一个宿主实例，不提供跨进程写锁。
-
 ---
 
-## 6. 环境变量
+## 7. 环境变量与边界
 
-宿主自身不读取任何环境变量开关。stdio 连接器继承父进程环境，并叠加凭据库中的键值。`AGENT_STORE_TOOLS`、`config.toml` 的 `[tools]`、`[connector_proxy]` 在本 SDK 中均不生效。
-
----
-
-## 7. 与桌面端配置的边界
-
-模型供应商、模型注册、记忆蒸馏、工具域裁剪与连接器代理策略属于上层应用的配置，不在本 SDK 范围内。宿主只暴露与资产、市场、连接器和凭据相关的方法，完整清单见 [TypeScript SDK 接口](/zh-CN/docs/typescript-sdk) §5。
+宿主自身不读取环境变量开关。stdio 连接器继承父进程环境，并叠加凭据库中的键值。模型供应商、记忆蒸馏、工具域裁剪与连接器代理策略属于上层应用，出现对应配置表时只记录 warning。
