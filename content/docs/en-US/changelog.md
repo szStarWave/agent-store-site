@@ -21,8 +21,8 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 ```json
 {
-  "versions": ["0.1.0-beta.2", "0.1.0-beta.3", "0.1.0-beta.4", "0.1.0-beta.5", "0.1.0-beta.6", "0.1.0-beta.7", "0.1.0-beta.8", "0.1.0-beta.9", "0.1.0-beta.10", "0.1.0-beta.11", "0.1.0-beta.12", "0.1.0-beta.14", "0.1.0-beta.15", "0.1.0-beta.16", "0.1.0-beta.17", "0.1.0-beta.18", "0.1.0-beta.19", "0.1.0"],
-  "dist-tags": { "beta": "0.1.0-beta.19", "latest": "0.1.0-beta.19" },
+  "versions": ["0.1.0-beta.2", "0.1.0-beta.3", "0.1.0-beta.4", "0.1.0-beta.5", "0.1.0-beta.6", "0.1.0-beta.7", "0.1.0-beta.8", "0.1.0-beta.9", "0.1.0-beta.10", "0.1.0-beta.11", "0.1.0-beta.12", "0.1.0-beta.14", "0.1.0-beta.15", "0.1.0-beta.16", "0.1.0-beta.17", "0.1.0-beta.18", "0.1.0-beta.19", "0.1.0-beta.20", "0.1.0"],
+  "dist-tags": { "beta": "0.1.0-beta.20", "latest": "0.1.0-beta.20" },
   "time": {
     "0.1.0": "2026-09-09T09:09:04.795Z",
     "0.1.0-beta.2": "2026-09-09T09:27:36.122Z",
@@ -41,16 +41,18 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
     "0.1.0-beta.16": "2026-12-10T03:41:15.595Z",
     "0.1.0-beta.17": "2026-12-10T08:00:43.134Z",
     "0.1.0-beta.18": "2026-12-10T09:54:10.216Z",
-    "0.1.0-beta.19": "2026-12-10T10:08:52.976Z"
+    "0.1.0-beta.19": "2026-12-10T10:08:52.976Z",
+    "0.1.0-beta.20": "2026-12-15T04:28:15.058Z"
   }
 }
 ```
 
-> **Correction (2026-10-14)**: the previous release rounded `0.1.0-beta.10`'s publish time to the whole minute `2026-10-12T07:30:00.000Z`; the registry's actual output is `2026-10-12T07:31:25.974Z`. This block, the matching row in the [Upgrade and migration guide](/en-US/docs/upgrade) §2, and heading §2.9 above are corrected against the registry: the publish date `2026-10-12` is unchanged and every other version's `time` matches the registry verbatim. The `versions` array is ordered oldest-first for readability; its members are the registry's.
+> **Correction (2026-10-14)**: the previous release rounded `0.1.0-beta.10`'s publish time to the whole minute `2026-10-12T07:30:00.000Z`; the registry's actual output is `2026-10-12T07:31:25.974Z`. This block, the matching row in the [Upgrade and migration guide](/en-US/docs/upgrade) §2, and heading §2.10 above are corrected against the registry: the publish date `2026-10-12` is unchanged and every other version's `time` matches the registry verbatim. The `versions` array is ordered oldest-first for readability; its members are the registry's.
 
 | Version | Published (UTC) | Change type | Current dist-tag |
 | --- | --- | --- | --- |
-| `0.1.0-beta.19` | 2026-12-10 | Fix (protocol fingerprint stays `fp-24`) | `beta`, `latest` |
+| `0.1.0-beta.20` | 2026-12-15 | Additive/Fix (protocol fingerprint stays `fp-24`) | `beta`, `latest` |
+| `0.1.0-beta.19` | 2026-12-10 | Fix (protocol fingerprint stays `fp-24`) | — |
 | `0.1.0-beta.18` | 2026-12-10 | Breaking (protocol fingerprint `fp-23` → `fp-24`, upgrade in lockstep) | — |
 | `0.1.0-beta.17` | 2026-12-10 | Additive (protocol fingerprint stays `fp-23`) | — |
 | `0.1.0-beta.16` | 2026-12-10 | Breaking (strict protocol equality: `fp-21` → `fp-23`, upgrade in lockstep) | — |
@@ -69,7 +71,16 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 | `0.1.0-beta.2` | 2026-09-09 | Additive (non-breaking) | — |
 | `0.1.0` | 2026-09-09 | Initial release | none |
 
-### 2.1 `0.1.0-beta.19` — 2026-12-10T10:08:52Z
+### 2.1 `0.1.0-beta.20` — 2026-12-15T04:28:15Z
+
+> The protocol fingerprint stays `fp-24`; this is a fix release with no breaking changes, and `beta` and `latest` both point at this version.
+
+#### Fixed
+
+- **Agent paths in a market `plugin.json`**: when an entry's `.codebuddy-plugin/plugin.json` declares an agent as `./agents/x.md`, the host used to join it into `agents/agents/x.md`, so `agent/export` failed with `ENOENT` after installation. The `./` prefix, bare file names, and `experts/` paths are now normalized into snapshot-relative paths alike, and a path that escapes the snapshot is rejected outright.
+- **Persona ids under `experts/`**: an agent entry declared inside the `experts/` directory now carries the `wb-experts-` id prefix; every other entry keeps `wb-agents-`.
+
+### 2.2 `0.1.0-beta.19` — 2026-12-10T10:08:52Z
 
 > The protocol fingerprint stays `fp-24`; this is a fix release on top of `0.1.0-beta.18`, and §2 holds the actual `beta` and `latest` pointers.
 
@@ -77,7 +88,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - **The error envelope on the in-process transport**: `MemoryTransport` (the default transport of `launchHarness()`) used to hard-code `retryable: false` and stamp `request_id` as `<method>#memory`, contradicting the code-table contract in §2 — `timeout` and `connector_unreachable` were never retried by `withRetry` on the default transport. The host now attaches `retryable` and `request_id` to the error as it leaves `dispatch()`, so in-process and socket-backed calls get the same envelope; `request_id` is uniformly `req_xxxxxxxx`, and the host log line and the response share one id.
 
-### 2.2 `0.1.0-beta.18` — 2026-12-10T09:54:10Z
+### 2.3 `0.1.0-beta.18` — 2026-12-10T09:54:10Z
 
 > **This release contains breaking changes**: the protocol fingerprint moves from `fp-23` to **`fp-24`**, and the handshake still requires strict equality, so clients and the runtime must upgrade together. The public protocol surface narrows at the same time: the method / HTTP-route counts move from **57 / 84** to **51 / 64**.
 
@@ -107,7 +118,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - A missing `path` argument on `import/asset` and `skill/file` used to surface as `internal_error` (`asset undefined not found` and `EISDIR` respectively); both are now `invalid_params` naming the `field`.
 - The market write wrappers no longer relabel an already-classified internal `RpcError` (`not_found`, `internal_error`) as `invalid_params`.
 
-### 2.3 `0.1.0-beta.17` — 2026-12-10T08:00:43Z
+### 2.4 `0.1.0-beta.17` — 2026-12-10T08:00:43Z
 
 > The protocol fingerprint stays at `fp-23` with strict equality at the handshake; this is an additive release, so client and host can move to it independently.
 
@@ -125,7 +136,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - A failed call discards the cached connection, and the next call dials again.
 - Registration-level `request_timeout_ms` and per-call `timeout_ms`; a timeout returns `timeout`, and an unreachable server returns `connector_unreachable`.
 
-### 2.4 `0.1.0-beta.16` — 2026-12-10T03:41:15Z
+### 2.5 `0.1.0-beta.16` — 2026-12-10T03:41:15Z
 
 > **This release contains breaking changes**: the protocol fingerprint moves from `fp-21` to **`fp-23`** (skipping `fp-22`). The handshake still requires strict equality, so clients and the runtime must upgrade together. Method count and HTTP route count stay at **57 / 84**.
 
@@ -146,7 +157,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - Environment values supplied inline at registration are stored in the encrypted credential store; the state file keeps only key names.
 
-### 2.5 `0.1.0-beta.15` — 2026-11-11T16:29:42Z
+### 2.6 `0.1.0-beta.15` — 2026-11-11T16:29:42Z
 
 > **Additive release**: the protocol fingerprint stays **`fp-21`** and the method/HTTP-route totals stay **83 / 56**; hosts and clients do not need lockstep updates.
 
@@ -161,7 +172,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - Export reads the installed snapshot; switching the `config.toml` market source alone does not upgrade installed entries.
 - Same identity + same version with different content cannot be bypassed by uninstall/reinstall (digest conflict); the publisher must bump `version` or use a new entry name.
 
-### 2.6 `0.1.0-beta.14` — 2026-11-09T10:41:06Z
+### 2.7 `0.1.0-beta.14` — 2026-11-09T10:41:06Z
 
 > **This release contains breaking changes**: the protocol fingerprint moves from `fp-18` to **`fp-21`** (skipping `fp-19` / `fp-20`). The handshake still checks strict equality, so the client and runtime must be upgraded together (migration steps in the [Upgrade and migration guide](/en-US/docs/upgrade) §6.12).
 
@@ -181,7 +192,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - **Connector `auth_mode`**: the index row's `auth_mode` now reaches import, fixing 112 token / 20 oauth connectors collapsing to `none` with no credential entry point.
 - **Icon limit**: remote `icon_url` download moves from 64 KiB to 512 KiB (doc 51).
 
-### 2.7 `0.1.0-beta.12` — 2026-10-22T08:27:59Z
+### 2.8 `0.1.0-beta.12` — 2026-10-22T08:27:59Z
 
 > **This release contains breaking changes**: the protocol fingerprint moves from `fp-16` to `fp-18` (one release skips a level), so the client and the runtime must be upgraded together (migration steps in the [Upgrade and migration guide](/en-US/docs/upgrade) §6.11).
 
@@ -201,7 +212,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - **Old snapshots never grow the new fields**: entries installed before `fp-18` need `store.update()` or a reinstall to produce a snapshot that carries them, so the four fields must be read as optional.
 - **A single-language `description` is not per-locale copy**: the connector index row's top-level `description` has an unreliable language (210 of 283 rows are English); bilingual copy comes only from `display_description`.
 - **`market/get` still returns bare `_zh` / `_en` variants**: this release does not reshape it into structured objects, so `pickVariantText` / `pickEntryText` on the protocol side remain the way to read it.
-### 2.8 `0.1.0-beta.11` — 2026-10-14T11:18:29Z
+### 2.9 `0.1.0-beta.11` — 2026-10-14T11:18:29Z
 
 > **Breaking change**: The protocol fingerprint incremented from `fp-14` to `fp-16` (one release spanning two steps); clients and runtimes must align versions (see [Upgrade and migration guide](/en-US/docs/upgrade) §6.10).
 
@@ -222,7 +233,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - **Skills have no category**: the skill market declares flat tags only, so `SkillSummary` has `tags` but no `category_id`.
 - **Connectors have no tag source**: the current market data contains no connector tag field, so a connector entry's tags are always absent.
 
-### 2.9 `0.1.0-beta.10` — 2026-10-12T07:31:25Z
+### 2.10 `0.1.0-beta.10` — 2026-10-12T07:31:25Z
 
 > **Breaking change**: The protocol fingerprint incremented from `fp-13` to `fp-14`; clients and runtimes must align versions (see [Upgrade and migration guide](/en-US/docs/upgrade) §6.9).
 
@@ -244,7 +255,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - **`store.findByConnector(connectorId)` lookup**: Finds the `StoreItem` that installed a given connector by its `id` or runtime `name` (e.g. entry `fenbi-baokao-decision` installs a server named `fenbi_mcp`, which `search()` could not resolve); `StoreOperationOutcome` gains `installedCount`.
 - **`MCP_OAUTH_CLIENT_NAME` dynamic branding**: Dynamic client registration announces the host's configured name (environment variable takes precedence, default `Nomifun MCP Client`, empty value treated as unset), allowing private deployments to display custom branding on provider consent screens without binary modifications. Applies to clients registered by this host; existing registrations retain their original names.
 
-### 2.10 `0.1.0-beta.9` — 2026-10-10T04:34:35Z
+### 2.11 `0.1.0-beta.9` — 2026-10-10T04:34:35Z
 
 > **Breaking change**: The protocol fingerprint incremented from `fp-12` to `fp-13`; clients and runtimes must align versions (see [Upgrade and migration guide](/en-US/docs/upgrade) §6.8).
 
@@ -263,7 +274,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - **`exportTeam()` exports package-level skills**: Resolves an issue where `ExpertPack` top-level `skills` was hardcoded to an empty array (reading only member frontmatter declarations and omitting package-level skills for teams without member declarations). It now reads installed skill components from the team's own snapshot, deduplicating them with member declarations into `skills/<name>/...`. Protocol and type signatures remain unchanged (see [TypeScript SDK reference](/en-US/docs/typescript-sdk) §4.4).
 
-### 2.11 `0.1.0-beta.8` — 2026-09-28T10:23:47Z
+### 2.12 `0.1.0-beta.8` — 2026-09-28T10:23:47Z
 
 > **Breaking change**: The protocol fingerprint incremented from `fp-8` to `fp-12`; clients and runtimes must align versions (see [Upgrade and migration guide](/en-US/docs/upgrade) §6.7).
 
@@ -284,7 +295,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - **Install-state writes scoped to snapshots**: Prevents shared component IDs across snapshots from clearing newer installation records upon old version release, narrowing write operations to `(snapshot_id, component_id)`.
 - **Filtering empty `values` in connector configurations**: Prevents empty configuration maps from being interpreted as configuration changes that trigger server deactivation.
 
-### 2.12 `0.1.0-beta.7` — 2026-09-20T10:33:48Z
+### 2.13 `0.1.0-beta.7` — 2026-09-20T10:33:48Z
 
 > **Breaking change**: The protocol fingerprint incremented to `fp-8`; clients and runtimes must align versions (see [Upgrade and migration guide](/en-US/docs/upgrade) §6.6).
 
@@ -301,7 +312,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - **Model Output Limit Wiring**: Resolves issue where `max_output_size` and `protocol` in `[models.*]` were unpopulated during registration, using non-destructive writes to backfill missing limits.
 
-### 2.13 `0.1.0-beta.6` — 2026-09-18T11:08:21Z
+### 2.14 `0.1.0-beta.6` — 2026-09-18T11:08:21Z
 
 > **Breaking change**: SDK entry point renamed and interface shape flattened (see [Upgrade and migration guide](/en-US/docs/upgrade) §6.5).
 
@@ -312,7 +323,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 - `initializeResult` renamed to **`handshake`**.
 - `close()` teardown expanded to manage unsubscription, socket closure, process termination, and temporary data directory deletion.
 
-### 2.14 `0.1.0-beta.5` — 2026-09-17T11:41:10Z
+### 2.15 `0.1.0-beta.5` — 2026-09-17T11:41:10Z
 
 > **Breaking change**: Protocol fingerprint incremented to `fp-7`, breaking compatibility with older runtimes.
 
@@ -337,7 +348,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - Resolves issue where `source_kind = "zip"` entries were filtered during configuration parsing.
 
-### 2.15 `0.1.0-beta.4` — 2026-09-16T10:24:02Z
+### 2.16 `0.1.0-beta.4` — 2026-09-16T10:24:02Z
 
 > **Breaking change**: Fingerprint updated to `fp-1`; `event_type` narrowed.
 
@@ -358,7 +369,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - HTTP route table mapping coverage expanded to 48.
 
-### 2.16 `0.1.0-beta.3` — 2026-09-10T04:44:34Z
+### 2.17 `0.1.0-beta.3` — 2026-09-10T04:44:34Z
 
 #### Added
 
@@ -369,7 +380,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - Adds `engines.node >= 22` and repository metadata in `package.json`.
 
-### 2.17 `0.1.0-beta.2` — 2026-09-09T09:27:36Z
+### 2.18 `0.1.0-beta.2` — 2026-09-09T09:27:36Z
 
 #### Added
 
@@ -379,7 +390,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 - Resolves missing runtime dependencies in `0.1.0`.
 
-### 2.18 `0.1.0` — 2026-09-09T09:09:04Z
+### 2.19 `0.1.0` — 2026-09-09T09:09:04Z
 
 #### Added
 
@@ -397,7 +408,7 @@ npm view @flowy-agent-store/sdk versions dist-tags time --json
 
 **Landed but unpublished**: none.
 
-The `beta` and `latest` dist-tags both point at `0.1.0-beta.19` (wire protocol `fp-24`) — `latest` now tracks `beta` on the same version — and nothing is landed but unpublished. Features not listed on this page should not be considered active.
+The `beta` and `latest` dist-tags both point at `0.1.0-beta.20` (wire protocol `fp-24`) — `latest` now tracks `beta` on the same version — and nothing is landed but unpublished. Features not listed on this page should not be considered active.
 
 ## 5. See also
 
