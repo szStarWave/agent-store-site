@@ -26,7 +26,8 @@ The following table documents published releases, distribution tags, and breakin
 
 | Version | Published (UTC) | Current dist-tag | Substantive changes from prior release |
 | --- | --- | --- | --- |
-| `0.1.0-beta.20` | 2026-12-15T04:28:15Z | `beta`, `latest` | **Fix**: agent paths in a market `plugin.json` no longer double up the `agents/` segment, and persona ids under `experts/` take the `wb-experts-` prefix; the protocol fingerprint stays `fp-24` |
+| `0.1.0-beta.21` | 2026-12-17T10:14:13.487Z | `beta`, `latest` | **Refactor/Additive**: `runtime-node` moves to TypeScript sources built with `tsdown`, and the npm package ships only `dist/`; `OAuthStartResult` gains `authorization_url` / `redirect_uri` / `client_id` / `resource`, `connector.call` accepts a per-call `timeoutMs`, and `StoreClient` falls back to `agent/list` / `team/list` for readiness when a host does not serve `agent/get` / `team/get`; the protocol fingerprint stays `fp-24` |
+| `0.1.0-beta.20` | 2026-12-15T04:28:15Z | — | **Fix**: agent paths in a market `plugin.json` no longer double up the `agents/` segment, and persona ids under `experts/` take the `wb-experts-` prefix; the protocol fingerprint stays `fp-24` |
 | `0.1.0-beta.19` | 2026-12-10T10:08:52Z | — | **Fix**: the protocol fingerprint stays `fp-24`; the error envelope of the in-process default transport (`MemoryTransport`, the default of `launchHarness()`) now matches the socket side — `retryable` is derived from the code table and `request_id` is uniformly `req_xxxxxxxx`, where the hard-coded `false` / `<method>#memory` had kept `timeout` and `connector_unreachable` from being retried by `withRetry` on the default transport |
 | `0.1.0-beta.18` | 2026-12-10T09:54:10Z | — | **Breaking**: the protocol fingerprint moves from `fp-23` to `fp-24` (strict equality at the handshake, so upgrade in lockstep); the protocol surface narrows to what the host implements — the `runs` / `conversations` / `workspaces` sub-clients and 19 routes are gone, and the method / HTTP-route counts move from 57 / 84 to 51 / 64; failures collapse into a five-field envelope with a host-generated `request_id` and a table-derived `retryable`; adds `config.toml` / `mcp.json` loading, separate configuration and data directories, 11 backfilled HTTP routes, host token auth, and connector observability fields |
 | `0.1.0-beta.17` | 2026-12-10T08:00:43Z | — | **Additive**: the protocol fingerprint stays `fp-23` (method and HTTP-route totals stay 57 / 84); remote connectors accept `url` and `type` (stdio / Streamable HTTP / SSE), `mcp/resources` / `mcp/resource-read` / `mcp/prompts` / `mcp/prompt-get` are new, OAuth tokens persist and refresh before expiry, and connector categories carry `category_id` / `tags`; fixes registrations lost across restarts and failed connections being reused |
@@ -52,8 +53,8 @@ The following table documents published releases, distribution tags, and breakin
 
 | dist-tag | Points at today |
 | --- | --- |
-| `latest` | `0.1.0-beta.20` |
-| `beta` | `0.1.0-beta.20` |
+| `latest` | `0.1.0-beta.21` |
+| `beta` | `0.1.0-beta.21` |
 
 ```bash
 npm view @flowy-agent-store/sdk versions dist-tags --json
@@ -61,22 +62,22 @@ npm view @flowy-agent-store/sdk versions dist-tags --json
 
 ```json
 {
-  "versions": ["0.1.0-beta.2", "0.1.0-beta.3", "0.1.0-beta.4", "0.1.0-beta.5", "0.1.0-beta.6", "0.1.0-beta.7", "0.1.0-beta.8", "0.1.0-beta.9", "0.1.0-beta.10", "0.1.0-beta.11", "0.1.0-beta.12", "0.1.0-beta.14", "0.1.0-beta.15", "0.1.0-beta.16", "0.1.0-beta.17", "0.1.0-beta.18", "0.1.0-beta.19", "0.1.0-beta.20", "0.1.0"],
-  "dist-tags": { "beta": "0.1.0-beta.20", "latest": "0.1.0-beta.20" }
+  "versions": ["0.1.0-beta.2", "0.1.0-beta.3", "0.1.0-beta.4", "0.1.0-beta.5", "0.1.0-beta.6", "0.1.0-beta.7", "0.1.0-beta.8", "0.1.0-beta.9", "0.1.0-beta.10", "0.1.0-beta.11", "0.1.0-beta.12", "0.1.0-beta.14", "0.1.0-beta.15", "0.1.0-beta.16", "0.1.0-beta.17", "0.1.0-beta.18", "0.1.0-beta.19", "0.1.0-beta.20", "0.1.0-beta.21", "0.1.0"],
+  "dist-tags": { "beta": "0.1.0-beta.21", "latest": "0.1.0-beta.21" }
 }
 ```
 
 Key considerations:
-1. `latest` and `beta` currently point at the same version, `0.1.0-beta.20`: `latest` is just npm's default tag, so an install without a tag resolves to that version too.
+1. `latest` and `beta` currently point at the same version, `0.1.0-beta.21`: `latest` is just npm's default tag, so an install without a tag resolves to that version too.
 2. Initial release `0.1.0` carries no tag but remains matchable by permissive version range selectors.
 
 ## 4. Bare installs and range resolution
 
-Unspecified installation targets resolve against `latest`, which today is `0.1.0-beta.20` (the same version `beta` carries); ambiguous version ranges (such as `^0.1.0-beta.2`) resolve inconsistently across package managers.
+Unspecified installation targets resolve against `latest`, which today is `0.1.0-beta.21` (the same version `beta` carries); ambiguous version ranges (such as `^0.1.0-beta.2`) resolve inconsistently across package managers.
 
 ```bash
-npm install @flowy-agent-store/sdk                     # → 0.1.0-beta.20 (latest)
-npm install @flowy-agent-store/sdk@beta                # → 0.1.0-beta.20
+npm install @flowy-agent-store/sdk                     # → 0.1.0-beta.21 (latest)
+npm install @flowy-agent-store/sdk@beta                # → 0.1.0-beta.21
 npm install '@flowy-agent-store/sdk@^0.1.0-beta.2'     # → resolves 0.1.0-beta.2
 npm view '@flowy-agent-store/sdk@^0.1.0-beta.2' version   # → resolves 0.1.0
 ```
@@ -303,7 +304,7 @@ npm view @flowy-agent-store/sdk versions dist-tags --json
 
 ## 8. Artifact Diff Verification
 
-As of `0.1.0-beta.20`, repository contracts align with published packages:
+As of `0.1.0-beta.21`, repository contracts align with published packages:
 
 1. **Localized display fields on all four entity kinds — `fp-16` $\to$ `fp-18`**: the list and get faces for expert / team / skill / connector each carry `display_name` / `display_description` / `tags` / `quick_prompts` (connectors gain all four for the first time; their `name` remains the runtime identity); values merge per locale at import from `plugin.json` and the market index row, and the sibling keys `description_zh` / `description_en` of team packages are read from this release on. The `fp-17` rename of `auth_mode` to `auth_transport` ships in the same batch.
 2. **Market categories and tags end-to-end — `fp-14` $\to$ `fp-16`**: adds `store/categories` (`GET /api/app-server/store/categories`), bringing wire methods to 83 and HTTP mapped routes to 56; store items carry `category_id` and the host-resolved `category`, expert / team listings carry `tags` / `category_id`, skill listings carry `tags`, and `ExpertPack` moves to `pack_format 3`; `AgentDetail`'s `tags` / `category_id` move up to `AgentSummary`.
